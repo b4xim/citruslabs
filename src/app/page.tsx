@@ -1,0 +1,376 @@
+import { headers } from "next/headers";
+import Link from "next/link";
+import { Lock } from "lucide-react";
+import { Footer } from "@/components/Footer";
+import { Navbar } from "@/components/Navbar";
+import { PillButton } from "@/components/PillButton";
+import { PricingSection } from "@/components/PricingSection";
+import { SamplePackForm } from "@/components/SamplePackForm";
+import { getPublicWallpapers } from "@/lib/catalog";
+import { detectRegionPaymentHint, getActiveTierPricesTable } from "@/lib/payments";
+
+export const dynamic = "force-dynamic";
+
+const FALLBACK_SHOWCASE = [
+  {
+    slug: "amber-ridge-at-first-light",
+    title: "Amber Ridge at First Light",
+    category: "Atmospheric Landscapes",
+    image: "/images/showcase/amber-ridge-at-first-light.webp",
+  },
+  {
+    slug: "ultramarine-tide-study",
+    title: "Ultramarine Tide Study",
+    category: "Coastal & Maritime",
+    image: "/images/showcase/ultramarine-tide-study.webp",
+  },
+  {
+    slug: "vermilion-crest-nocturne",
+    title: "Vermilion Crest Nocturne",
+    category: "Atmospheric Landscapes",
+    image: "/images/showcase/vermilion-crest-nocturne.webp",
+  },
+  {
+    slug: "amethyst-fog-over-fjord",
+    title: "Amethyst Fog Over Fjord",
+    category: "Atmospheric Landscapes",
+    image: "/images/showcase/amethyst-fog-over-fjord.webp",
+  },
+  {
+    slug: "rose-quartz-breaking-wave",
+    title: "Rose Quartz Breaking Wave",
+    category: "Coastal & Maritime",
+    image: "/images/showcase/rose-quartz-breaking-wave.webp",
+  },
+  {
+    slug: "winter-chalk-cliffs",
+    title: "Winter Chalk Cliffs",
+    category: "Coastal & Maritime",
+    image: "/images/showcase/winter-chalk-cliffs.webp",
+  },
+];
+
+const ARC_TRANSFORMS = [
+  "lg:-rotate-6 lg:translate-y-7",
+  "lg:-rotate-3 lg:translate-y-2",
+  "lg:-rotate-1 lg:translate-y-0",
+  "lg:rotate-1 lg:translate-y-0",
+  "lg:rotate-3 lg:translate-y-2",
+  "lg:rotate-6 lg:translate-y-7",
+];
+
+const FAQS = [
+  {
+    q: "How are these wallpapers created?",
+    a: "Every piece in CitrusLabs is AI-generated artwork directed specifically toward a tactile impasto oil-painting aesthetic—thick palette-knife edges, layered mineral pigments, and visible canvas grain. We do not present AI work as human-painted originals.",
+  },
+  {
+    q: "What display sizes are included in each download?",
+    a: "Every wallpaper is exported in five display-matched resolutions: Laptop 4K (3840×2160), Ultrawide (3440×1440), Phone 4K (2160×3840), iPad / Tablet (2732×2048), and Lock Screen (1290×2796).",
+  },
+  {
+    q: "Are subscriptions required?",
+    a: "No. Starter and Pro Vault are both single, one-time payments. Once unlocked, your membership stays active without recurring fees.",
+  },
+  {
+    q: "Why are public gallery images watermarked?",
+    a: "Public gallery previews are compressed, watermarked WebP images so anyone can browse the composition and colour palette before joining. Unwatermarked full-resolution masters live in a private bucket and are delivered exclusively via short-lived signed links.",
+  },
+  {
+    q: "What does the personal-use licence allow?",
+    a: "You can use downloaded wallpapers across all of your personal laptops, monitors, tablets, and phones. Redistribution, resale, stock re-uploading, or bundling into third-party packs is not permitted.",
+  },
+];
+
+export default async function HomePage() {
+  const reqHeaders = await headers();
+  const hint = detectRegionPaymentHint(reqHeaders);
+  const prices = await getActiveTierPricesTable();
+
+  let dbWallpapers: Awaited<ReturnType<typeof getPublicWallpapers>> = [];
+  try {
+    dbWallpapers = await getPublicWallpapers({ sort: "newest" });
+  } catch {
+    dbWallpapers = [];
+  }
+
+  const showcaseItems =
+    dbWallpapers.length >= 6
+      ? dbWallpapers.slice(0, 6).map((wp, idx) => ({
+          slug: wp.slug,
+          title: wp.title,
+          category: wp.category.name,
+          image:
+            wp.thumbnailUrl ??
+            FALLBACK_SHOWCASE[idx % FALLBACK_SHOWCASE.length].image,
+        }))
+      : FALLBACK_SHOWCASE;
+
+  const featuredTrio = showcaseItems.slice(0, 3);
+
+  return (
+    <main className="min-h-screen bg-[#0B0B0B] text-white">
+      {/* HERO FRAME — Styled after the rounded burnt-orange/charcoal hero in reference */}
+      <section className="mx-auto max-w-6xl px-4 pt-4 sm:px-6 sm:pt-6">
+        <div className="relative overflow-hidden rounded-[28px] border border-white/10 bg-[#141414]">
+          <img
+            src="/images/hero-impasto.jpg"
+            alt="Impasto oil painting of misty mountain ridges in burnt orange and deep charcoal"
+            className="absolute inset-0 h-full w-full object-cover object-center"
+          />
+          <div
+            aria-hidden
+            className="absolute inset-0"
+            style={{
+              background:
+                "linear-gradient(125deg, rgba(255, 84, 22, 0.56) 0%, rgba(28, 14, 10, 0.52) 45%, rgba(11, 11, 11, 0.90) 100%)",
+            }}
+          />
+
+          <div className="relative z-10 flex min-h-[580px] flex-col justify-between p-6 sm:p-10 lg:p-12">
+            <Navbar embedded />
+
+            <div className="my-14 grid items-end gap-10 lg:grid-cols-12">
+              <div className="lg:col-span-7">
+                <p className="mb-3 text-sm font-medium text-[#FFB396]">
+                  AI-generated art in an oil-painting style
+                </p>
+                <h1 className="text-5xl font-semibold leading-[0.96] tracking-[-0.04em] text-white sm:text-6xl lg:text-[74px]">
+                  Canvas Texture.
+                  <br />
+                  Every Screen.
+                </h1>
+                <div className="mt-8 flex flex-wrap items-center gap-3">
+                  <PillButton href="/gallery" variant="white">
+                    Explore Gallery
+                  </PillButton>
+                  <Link
+                    href="/#sample-pack"
+                    className="rounded-full border border-white/25 bg-black/25 px-5 py-2.5 text-sm font-medium text-white backdrop-blur-md transition-colors hover:bg-black/45"
+                  >
+                    Get 6 Free Samples
+                  </Link>
+                </div>
+              </div>
+
+              <div className="lg:col-span-5 lg:pb-2">
+                <p className="text-xl font-medium leading-snug tracking-tight text-white">
+                  Honest AI brushwork, built for sharp modern displays.
+                </p>
+                <p className="mt-3 text-sm leading-relaxed text-neutral-200/85">
+                  We never claim human museum provenance. Every piece is
+                  AI-generated to capture heavy palette-knife texture across 4K
+                  desktop, 21:9 ultrawide, iPad, and lock-screen aspect ratios.
+                </p>
+              </div>
+            </div>
+
+            <div className="grid grid-cols-2 gap-6 border-t border-white/15 pt-6 text-xs sm:grid-cols-4">
+              <div>
+                <span className="font-semibold text-[#FFB396]">#01</span>
+                <p className="mt-1 font-medium text-white">Impasto Oil Style</p>
+              </div>
+              <div>
+                <span className="font-semibold text-[#FFB396]">#02</span>
+                <p className="mt-1 font-medium text-white">5 Device Formats</p>
+              </div>
+              <div>
+                <span className="font-semibold text-[#FFB396]">#03</span>
+                <p className="mt-1 font-medium text-white">
+                  Private Signed Links
+                </p>
+              </div>
+              <div>
+                <span className="font-semibold text-[#FFB396]">#04</span>
+                <p className="mt-1 font-medium text-white">One-Time Access</p>
+              </div>
+            </div>
+          </div>
+        </div>
+      </section>
+
+      {/* PANORAMIC ARCED GALLERY SHOWCASE */}
+      <section className="mx-auto max-w-6xl px-6 pt-24 sm:pt-32">
+        <div className="mx-auto max-w-2xl text-center">
+          <p className="text-xs font-medium text-[#FF5A1F]">
+            Behind the Brushwork
+          </p>
+          <h2 className="mt-3 text-4xl font-semibold leading-[1.05] tracking-[-0.03em] text-white sm:text-5xl">
+            Curious What&apos;s Inside
+            <br />
+            the Vault?
+          </h2>
+          <p className="mt-4 text-sm leading-relaxed text-neutral-400">
+            Browse watermarked previews across coastal seascapes, alpine
+            horizons, botanical shadows, and nocturnal stone studies.
+          </p>
+          <div className="mt-7 flex justify-center">
+            <PillButton href="/gallery" variant="orange">
+              Browse Full Gallery
+            </PillButton>
+          </div>
+        </div>
+
+        <div className="mt-14 grid grid-cols-2 gap-3 sm:grid-cols-3 lg:grid-cols-6 lg:gap-4 lg:pb-8">
+          {showcaseItems.map((item, idx) => (
+            <Link
+              key={item.slug}
+              href={`/gallery/${item.slug}`}
+              className={`group relative aspect-[3/4] overflow-hidden rounded-2xl border border-white/10 bg-[#151515] transition-all duration-300 hover:z-10 hover:scale-[1.03] hover:border-[#FF5416]/60 ${
+                ARC_TRANSFORMS[idx % ARC_TRANSFORMS.length]
+              }`}
+            >
+              <img
+                src={item.image}
+                alt={item.title}
+                className="h-full w-full object-cover transition-transform duration-500 group-hover:scale-105"
+              />
+              <div className="absolute inset-0 bg-gradient-to-t from-black/80 via-transparent to-transparent opacity-80" />
+              <div className="absolute bottom-3 left-3 right-3">
+                <p className="line-clamp-1 text-xs font-semibold text-white">
+                  {item.title}
+                </p>
+              </div>
+            </Link>
+          ))}
+        </div>
+      </section>
+
+      {/* EDITORIAL SPLIT + SELECTED WORKS TRIO */}
+      <section className="mx-auto max-w-6xl px-6 pt-28 sm:pt-36">
+        <div className="grid items-end gap-8 md:grid-cols-12">
+          <div className="md:col-span-7">
+            <p className="text-xs font-medium text-[#FF5A1F]">Selected Works</p>
+            <h2 className="mt-3 text-4xl font-semibold leading-[1.06] tracking-[-0.03em] text-white sm:text-5xl">
+              Shaping Digital Spaces
+              <br />
+              That Feel Tactile
+            </h2>
+          </div>
+          <div className="md:col-span-5">
+            <p className="text-sm leading-relaxed text-neutral-400">
+              Each artwork is processed into five calibrated crops so thick
+              brushstrokes sit naturally on 16:9 laptops, 21:9 ultrawides, iPads,
+              and vertical lock screens.
+            </p>
+            <div className="mt-5">
+              <PillButton href="/gallery" variant="orange">
+                Filter by Colour &amp; Size
+              </PillButton>
+            </div>
+          </div>
+        </div>
+
+        <div className="mt-10 grid gap-5 md:grid-cols-3">
+          {featuredTrio.map((item) => (
+            <Link
+              key={item.slug}
+              href={`/gallery/${item.slug}`}
+              className="group relative aspect-[4/4.6] overflow-hidden rounded-[24px] border border-white/[0.08] bg-[#151515]"
+            >
+              <img
+                src={item.image}
+                alt={item.title}
+                className="h-full w-full object-cover transition-transform duration-500 group-hover:scale-105"
+              />
+              <div className="absolute inset-0 bg-gradient-to-t from-black/85 via-black/15 to-transparent" />
+              <div className="absolute bottom-5 left-5 right-5 flex items-end justify-between gap-3">
+                <div>
+                  <p className="text-xs font-medium text-[#FF7038]">
+                    {item.category}
+                  </p>
+                  <h3 className="mt-1 text-xl font-semibold tracking-tight text-white">
+                    {item.title}
+                  </h3>
+                </div>
+                <span className="rounded-full border border-white/15 bg-black/50 px-3 py-1 text-[11px] font-medium text-neutral-200 backdrop-blur-md">
+                  5 Sizes
+                </span>
+              </div>
+            </Link>
+          ))}
+        </div>
+      </section>
+
+      {/* FREE SAMPLE PACK EMAIL SIGNUP */}
+      <section id="sample-pack" className="mx-auto max-w-6xl px-6 pt-28 sm:pt-32">
+        <div className="grid items-center gap-10 rounded-[28px] border border-white/[0.08] bg-[#141414] p-7 sm:p-10 lg:grid-cols-12 lg:p-12">
+          <div className="lg:col-span-6">
+            <p className="text-xs font-medium text-[#FF5A1F]">
+              Complimentary Sample Pack
+            </p>
+            <h2 className="mt-3 text-3xl font-semibold leading-[1.08] tracking-[-0.03em] text-white sm:text-4xl">
+              Try 6 Oil-Style Wallpapers Free
+            </h2>
+            <p className="mt-4 text-sm leading-relaxed text-neutral-400">
+              Enter your email to unlock the 6-piece starter sample set and
+              preview how impasto brushwork renders on your own monitor or phone
+              before upgrading.
+            </p>
+            <SamplePackForm />
+          </div>
+
+          <div className="grid grid-cols-3 gap-3 lg:col-span-6">
+            {showcaseItems.map((item) => (
+              <Link
+                key={item.slug}
+                href={`/gallery/${item.slug}`}
+                className="group relative aspect-square overflow-hidden rounded-2xl border border-white/10 bg-[#0B0B0B]"
+              >
+                <img
+                  src={item.image}
+                  alt={item.title}
+                  className="h-full w-full object-cover transition-transform duration-300 group-hover:scale-105"
+                />
+              </Link>
+            ))}
+          </div>
+        </div>
+      </section>
+
+      {/* PRICING — Interactive USD / INR Method Selector */}
+      <PricingSection prices={prices} defaultMethod={hint.suggestedMethod} />
+
+      {/* FAQ */}
+      <section id="faq" className="mx-auto max-w-6xl px-6 pt-28 sm:pt-36">
+        <div className="grid gap-10 lg:grid-cols-12">
+          <div className="lg:col-span-5">
+            <p className="text-xs font-medium text-[#FF5A1F]">FAQ</p>
+            <h2 className="mt-3 text-3xl font-semibold leading-[1.08] tracking-[-0.03em] text-white sm:text-4xl">
+              Clear Answers, Zero Fluff.
+            </h2>
+            <p className="mt-4 text-sm leading-relaxed text-neutral-400">
+              Everything you need to know about our AI-generated oil-painting
+              aesthetic, resolution sizing, and one-time access.
+            </p>
+            <div className="mt-6 flex items-center gap-2 text-xs text-neutral-400">
+              <Lock className="h-3.5 w-3.5 text-[#FF5416]" />
+              <span>Full-res files are served solely via expiring signed URLs</span>
+            </div>
+          </div>
+
+          <div className="space-y-3 lg:col-span-7">
+            {FAQS.map((item) => (
+              <details
+                key={item.q}
+                className="group rounded-2xl border border-white/[0.08] bg-[#141414] px-6 py-4"
+              >
+                <summary className="flex cursor-pointer list-none items-center justify-between gap-4 text-sm font-medium text-white">
+                  <span>{item.q}</span>
+                  <span className="text-lg text-[#FF5416] transition-transform group-open:rotate-45">
+                    +
+                  </span>
+                </summary>
+                <p className="mt-3 text-sm leading-relaxed text-neutral-400">
+                  {item.a}
+                </p>
+              </details>
+            ))}
+          </div>
+        </div>
+      </section>
+
+      <Footer />
+    </main>
+  );
+}

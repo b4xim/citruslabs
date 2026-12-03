@@ -1,0 +1,190 @@
+import {
+  ColorFamily,
+  DeviceType,
+  Orientation,
+  Prisma,
+  WallpaperTier,
+} from "@prisma/client";
+import { prisma } from "@/lib/db";
+import { getStorageDriver } from "@/lib/storage";
+export { COLOR_FAMILY_META, DEVICE_LABELS } from "@/lib/constants";
+
+export interface PublicGalleryFilters {
+  category?: string;
+  colorFamily?: ColorFamily;
+  tier?: WallpaperTier;
+  orientation?: Orientation;
+  deviceType?: DeviceType;
+  q?: string;
+  sort?: "newest" | "oldest" | "title";
+}
+
+export interface PublicWallpaperSummary {
+  id: string;
+  title: string;
+  slug: string;
+  description: string | null;
+  orientation: Orientation;
+  dominantHex: string;
+  colorFamily: ColorFamily;
+  tierRequired: WallpaperTier;
+  previewUrl: string | null;
+  thumbnailUrl: string | null;
+  category: {
+    id: string;
+    name: string;
+    slug: string;
+  };
+  tags: { id: string; name: string; slug: string }[];
+  variants: {
+    id: string;
+    deviceType: DeviceType;
+    width: number;
+    height: number;
+    format: string;
+    sizeBytes: number;
+  }[];
+  createdAt: Date;
+}
+
+export async function getPublicWallpapers(
+  filters: PublicGalleryFilters = {}
+): Promise<PublicWallpaperSummary[]> {
+  const storage = getStorageDriver();
+
+  const where: Prisma.WallpaperWhereInput = {
+    published: true,
+    ...(filters.category
+      ? { category: { slug: filters.category } }
+      : {}),
+    ...(filters.colorFamily ? { colorFamily: filters.colorFamily } : {}),
+    ...(filters.tier ? { tierRequired: filters.tier } : {}),
+    ...(filters.orientation ? { orientation: filters.orientation } : {}),
+    ...(filters.deviceType
+      ? { files: { some: { deviceType: filters.deviceType } } }
+      : {}),
+    ...(filters.q
+      ? {
+          OR: [
+            { title: { contains: filters.q, mode: "insensitive" } },
+            { description: { contains: filters.q, mode: "insensitive" } },
+            {
+              tags: {
+                some: {
+                  tag: {
+                    name: { contains: filters.q, mode: "insensitive" },
+                  },
+                },
+              },
+            },
+          ],
+        }
+      : {}),
+  };
+
+  let orderBy: Prisma.WallpaperOrderByWithRelationInput = { createdAt: "desc" };
+  if (filters.sort === "oldest") orderBy = { createdAt: "asc" };
+  if (filters.sort === "title") orderBy = { title: "asc" };
+
+  const records = await prisma.wallpaper.findMany({
+    where,
+    orderBy,
+    include: {
+      category: {
+        select: { id: true, name: true, slug: true },
+      },
+      tags: {
+        include: {
+          tag: { select: { id: true, name: true, slug: true } },
+        },
+      },
+      files: {
+        select: {
+          id: true,
+          deviceType: true,
+          width: true,
+          height: true,
+          format: true,
+          sizeBytes: true,
+        },
+        orderBy: { width: "desc" },
+      },
+    },
+  });
+
+  return records.map((wp) => ({
+    id: wp.id,
+    title: wp.title,
+    slug: wp.slug,
+    description: wp.description,
+    orientation: wp.orientation,
+    dominantHex: wp.dominantHex,
+    colorFamily: wp.colorFamily,
+    tierRequired: wp.tierRequired,
+    previewUrl: wp.previewKey ? storage.getPublicUrl(wp.previewKey) : null,
+    thumbnailUrl: wp.thumbnailKey ? storage.getPublicUrl(wp.thumbnailKey) : null,
+    category: wp.category,
+    tags: wp.tags.map((wt) => wt.tag),
+    variants: wp.files,
+    createdAt: wp.createdAt,
+  }));
+}
+
+export async function getPublicWallpaperBySlug(
+  slug: string
+): Promise<PublicWallpaperSummary | null> {
+  const storage = getStorageDriver();
+
+  const wp = await prisma.wallpaper.findFirst({
+    where: { slug, published: true },
+    include: {
+      category: { select: { id: true, name: true, slug: true } },
+      tags: {
+        include: {
+          tag: { select: { id: true, name: true, slug: true } },
+        },
+      },
+      files: {
+        select: {
+          id: true,
+          deviceType: true,
+          width: true,
+          height: true,
+          format: true,
+          sizeBytes: true,
+        },
+        orderBy: { width: "desc" },
+      },
+    },
+  });
+
+  if (!wp) return null;
+
+  return {
+    id: wp.id,
+    title: wp.title,
+    slug: wp.slug,
+    description: wp.description,
+    orientation: wp.orientation,
+    dominantHex: wp.dominantHex,
+    colorFamily: wp.colorFamily,
+    tierRequired: wp.tierRequired,
+    previewUrl: wp.previewKey ? storage.getPublicUrl(wp.previewKey) : null,
+    thumbnailUrl: wp.thumbnailKey ? storage.getPublicUrl(wp.thumbnailKey) : null,
+    category: wp.category,
+    tags: wp.tags.map((wt) => wt.tag),
+    variants: wp.files,
+    createdAt: wp.createdAt,
+  };
+}
+
+export async function getPublicCategories() {
+  return prisma.category.findMany({
+    orderBy: [{ sortOrder: "asc" }, { name: "asc" }],
+    include: {
+      _count: {
+        select: { wallpapers: { where: { published: true } } },
+      },
+    },
+  });
+}

@@ -1,0 +1,28 @@
+@tailwind base;
+@tailwind components;
+@tailwind utilities;
+
+@layer base {
+  html {
+    background-color: #0b0b0b;
+    color: #fafafa;
+    scroll-behavior: smooth;
+  }
+
+  body {
+    font-family: "Plus Jakarta Sans", system-ui, -apple-system, sans-serif;
+    background-color: #0b0b0b;
+    color: #fafafa;
+    -webkit-font-smoothing: antialiased;
+    -moz-osx-font-smoothing: grayscale;
+  }
+}
+
+.studio-card {
+  background-color: #151515;
+  border: 1px solid rgba(255, 255, 255, 0.08);
+}
+
+.pro-gradient-card {
+  background: linear-gradient(155deg, #ff6c2f 0%, #ff4d12 52%, #c63000 100%);
+}

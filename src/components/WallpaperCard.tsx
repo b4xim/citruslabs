@@ -1,0 +1,96 @@
+import Link from "next/link";
+import { Lock, Sparkles } from "lucide-react";
+import { PublicWallpaperSummary } from "@/lib/catalog";
+
+interface WallpaperCardProps {
+  wallpaper: PublicWallpaperSummary;
+}
+
+const TIER_BADGE: Record<
+  PublicWallpaperSummary["tierRequired"],
+  { label: string; locked: boolean; className: string }
+> = {
+  FREE: {
+    label: "Free Sample",
+    locked: false,
+    className: "bg-white/10 text-white border-white/15",
+  },
+  STARTER: {
+    label: "Starter",
+    locked: true,
+    className: "bg-black/65 text-neutral-200 border-white/15",
+  },
+  PRO: {
+    label: "Pro Vault",
+    locked: true,
+    className: "bg-[#FF5416]/90 text-white border-[#FF7038]/50",
+  },
+};
+
+export function WallpaperCard({ wallpaper }: WallpaperCardProps) {
+  const badge = TIER_BADGE[wallpaper.tierRequired];
+  const imgSrc = wallpaper.thumbnailUrl ?? wallpaper.previewUrl;
+
+  return (
+    <Link
+      href={`/gallery/${wallpaper.slug}`}
+      className="group flex flex-col overflow-hidden rounded-[22px] border border-white/[0.08] bg-[#151515] transition-all duration-300 hover:-translate-y-1 hover:border-white/20"
+    >
+      <div className="relative aspect-[4/3] w-full overflow-hidden bg-[#101010]">
+        {imgSrc ? (
+          <img
+            src={imgSrc}
+            alt={`${wallpaper.title} — watermarked AI oil-painting preview`}
+            loading="lazy"
+            className="h-full w-full object-cover transition-transform duration-500 group-hover:scale-105"
+          />
+        ) : (
+          <div
+            className="h-full w-full"
+            style={{
+              background: `linear-gradient(135deg, #161616 0%, ${wallpaper.dominantHex} 60%, #0b0b0b 100%)`,
+            }}
+          />
+        )}
+
+        <div className="pointer-events-none absolute inset-0 bg-gradient-to-t from-black/75 via-transparent to-black/25" />
+
+        <div className="absolute left-3.5 top-3.5 flex items-center gap-2">
+          <span
+            className={`inline-flex items-center gap-1.5 rounded-full border px-2.5 py-1 text-[11px] font-medium backdrop-blur-md ${badge.className}`}
+          >
+            {badge.locked ? (
+              <Lock className="h-3 w-3" />
+            ) : (
+              <Sparkles className="h-3 w-3" />
+            )}
+            {badge.label}
+          </span>
+        </div>
+
+        <div className="absolute bottom-3.5 left-3.5 right-3.5 flex items-end justify-between gap-2">
+          <div>
+            <p className="text-[11px] font-medium text-[#FF7038]">
+              {wallpaper.category.name}
+            </p>
+            <h3 className="mt-0.5 line-clamp-1 text-base font-semibold tracking-tight text-white">
+              {wallpaper.title}
+            </h3>
+          </div>
+          <span
+            title={`Dominant pigment ${wallpaper.dominantHex}`}
+            className="h-4 w-4 shrink-0 rounded-full border border-white/30"
+            style={{ backgroundColor: wallpaper.dominantHex }}
+          />
+        </div>
+      </div>
+
+      <div className="flex items-center justify-between gap-3 px-4 py-3 text-xs text-neutral-400">
+        <span>{wallpaper.variants.length} device sizes</span>
+        <span className="text-neutral-300 transition-colors group-hover:text-[#FF5416]">
+          {badge.locked ? "Preview & Unlock →" : "View Preview →"}
+        </span>
+      </div>
+    </Link>
+  );
+}

@@ -1,0 +1,65 @@
+import { headers } from "next/headers";
+import { MembershipTier } from "@prisma/client";
+import { CheckoutClient } from "@/components/CheckoutClient";
+import { Footer } from "@/components/Footer";
+import { Navbar } from "@/components/Navbar";
+import { getCurrentUser } from "@/lib/auth/session";
+import { detectRegionPaymentHint, getActiveTierPricesTable } from "@/lib/payments";
+
+export const dynamic = "force-dynamic";
+
+interface CheckoutPageProps {
+  searchParams: Promise<{
+    tier?: string;
+    method?: string;
+  }>;
+}
+
+export default async function CheckoutPage({ searchParams }: CheckoutPageProps) {
+  const sp = await searchParams;
+  const reqHeaders = await headers();
+  const hint = detectRegionPaymentHint(reqHeaders);
+  const [prices, user] = await Promise.all([
+    getActiveTierPricesTable(),
+    getCurrentUser(),
+  ]);
+
+  const initialTier =
+    sp.tier?.toUpperCase() === "STARTER"
+      ? MembershipTier.STARTER
+      : MembershipTier.PRO;
+
+  const initialMethod: "dodo" | "youpi" =
+    sp.method === "youpi" || sp.method === "dodo"
+      ? sp.method
+      : hint.suggestedMethod;
+
+  return (
+    <main className="min-h-screen bg-[#0B0B0B] text-white">
+      <Navbar />
+
+      <section className="mx-auto max-w-6xl px-6 pb-16 pt-6">
+        <div className="mb-8">
+          <p className="text-xs font-medium text-[#FF5A1F]">Checkout</p>
+          <h1 className="mt-2 text-4xl font-semibold tracking-[-0.03em] text-white sm:text-5xl">
+            Unlock CitrusLabs Membership
+          </h1>
+          <p className="mt-2 text-sm text-neutral-400">
+            Single one-time payment. Choose USD for international cards/wallets
+            or INR for Indian UPI.
+          </p>
+        </div>
+
+        <CheckoutClient
+          prices={prices}
+          initialTier={initialTier}
+          initialMethod={initialMethod}
+          initialEmail={user?.email ?? ""}
+          regionHintSource={hint.source}
+        />
+      </section>
+
+      <Footer />
+    </main>
+  );
+}

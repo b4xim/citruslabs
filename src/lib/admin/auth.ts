@@ -1,0 +1,445 @@
+import crypto from "crypto";
+import { cookies, headers } from "next/headers";
+import { notFound } from "next/navigation";
+import { NextRequest } from "next/server";
+import { hashToken, verifySameOriginCsrf } from "@/lib/auth/session";
+import { prisma } from "@/lib/db";
+import { getClientIp } from "@/lib/rate-limit";
+import { writeAdminAuditLog } from "./audit";
+import { isRequestOnAdminHost } from "./gate";
+import {
+  decryptAdminSecret,
+  encryptAdminSecret,
+  generateRecoveryCodes,
+  hashRecoveryCode,
+  verifyTotpCode,
+} from "./totp";
+
+export const ADMIN_SESSION_COOKIE_NAME = "citruslabs_admin_session";
+export const ADMIN_PENDING_TOTP_COOKIE_NAME = "citruslabs_admin_pending_totp";
+const ADMIN_SESSION_TTL_HOURS = 12;
+const ADMIN_MAGIC_LINK_TTL_MINUTES = 10;
+const MAX_TOTP_FAILURES = 5;
+const LOCKOUT_MINUTES = 15;
+
+export function getAdminAllowlist(
+  envValue: string | undefined = process.env.ADMIN_EMAILS
+): Set<string> {
+  return new Set(
+    (envValue ?? "")
+      .split(",")
+      .map((e) => e.trim().toLowerCase())
+      .filter(Boolean)
+  );
+}
+
+export function isAdminEmailAllowed(
+  email: string,
+  envValue: string | undefined = process.env.ADMIN_EMAILS
+): boolean {
+  const allowlist = getAdminAllowlist(envValue);
+  return allowlist.has(email.trim().toLowerCase());
+}
+
+export function getAdminEncryptionSecret(): string {
+  const secret = process.env.AUTH_SECRET;
+  if (secret && secret.length >= 16) return secret;
+  if (process.env.NODE_ENV !== "production") {
+    return "dev-only-insecure-admin-auth-secret";
+  }
+  throw new Error("AUTH_SECRET is required in production.");
+}
+
+export async function createAdminMagicLinkToken(
+  email: string
+): Promise<{ rawToken: string; expiresAt: Date } | null> {
+  const normalized = email.trim().toLowerCase();
+  if (!isAdminEmailAllowed(normalized)) {
+    return null;
+  }
+
+  const rawToken = crypto.randomBytes(32).toString("hex");
+  const expiresAt = new Date(
+    Date.now() + ADMIN_MAGIC_LINK_TTL_MINUTES * 60 * 1000
+  );
+
+  await prisma.adminVerificationToken.deleteMany({
+    where: {
+      identifier: normalized,
+      expires: { lt: new Date() },
+    },
+  });
+
+  await prisma.adminVerificationToken.create({
+    data: {
+      identifier: normalized,
+      token: hashToken(rawToken),
+      expires: expiresAt,
+    },
+  });
+
+  return { rawToken, expiresAt };
+}
+
+export async function verifyAdminMagicLinkAndCreateSession(params: {
+  email: string;
+  rawToken: string;
+  ip: string;
+}): Promise<{
+  sessionToken: string;
+  expiresAt: Date;
+  adminUserId: string;
+  totpEnabled: boolean;
+} | null> {
+  const normalized = params.email.trim().toLowerCase();
+  if (!isAdminEmailAllowed(normalized)) {
+    return null;
+  }
+
+  const tokenHash = hashToken(params.rawToken);
+  const record = await prisma.adminVerificationToken.findUnique({
+    where: {
+      identifier_token: { identifier: normalized, token: tokenHash },
+    },
+  });
+
+  if (!record || record.expires < new Date()) {
+    return null;
+  }
+
+  const deleted = await prisma.adminVerificationToken.deleteMany({
+    where: {
+      identifier: normalized,
+      token: tokenHash,
+    },
+  });
+  if (deleted.count !== 1) return null;
+
+  const adminUser = await prisma.adminUser.upsert({
+    where: { email: normalized },
+    update: {},
+    create: { email: normalized },
+  });
+
+  if (adminUser.lockedUntil && adminUser.lockedUntil > new Date()) {
+    return null;
+  }
+
+  const sessionToken = crypto.randomBytes(32).toString("hex");
+  const expiresAt = new Date(
+    Date.now() + ADMIN_SESSION_TTL_HOURS * 60 * 60 * 1000
+  );
+
+  await prisma.adminSession.create({
+    data: {
+      adminUserId: adminUser.id,
+      sessionToken: hashToken(sessionToken),
+      totpVerified: false,
+      ip: params.ip,
+      expires: expiresAt,
+    },
+  });
+
+  return {
+    sessionToken,
+    expiresAt,
+    adminUserId: adminUser.id,
+    totpEnabled: adminUser.totpEnabled,
+  };
+}
+
+export interface VerifiedAdminContext {
+  sessionId: string;
+  adminUserId: string;
+  email: string;
+  totpEnabled: boolean;
+  totpVerified: boolean;
+}
+
+export async function getCurrentAdminSession(): Promise<VerifiedAdminContext | null> {
+  try {
+    const cookieStore = await cookies();
+    const raw = cookieStore.get(ADMIN_SESSION_COOKIE_NAME)?.value;
+    if (!raw) return null;
+
+    const session = await prisma.adminSession.findUnique({
+      where: { sessionToken: hashToken(raw) },
+      include: { adminUser: true },
+    });
+
+    if (!session || session.expires < new Date()) {
+      return null;
+    }
+
+    if (!isAdminEmailAllowed(session.adminUser.email)) {
+      return null;
+    }
+
+    return {
+      sessionId: session.id,
+      adminUserId: session.adminUser.id,
+      email: session.adminUser.email,
+      totpEnabled: session.adminUser.totpEnabled,
+      totpVerified: session.totpVerified,
+    };
+  } catch {
+    return null;
+  }
+}
+
+/**
+ * Enforces ADMIN_HOST + verified TOTP session for Server Component admin pages.
+ * Calls notFound() (404) if unauthorized.
+ */
+export async function requireVerifiedAdminPage(): Promise<VerifiedAdminContext> {
+  const reqHeaders = await headers();
+  const host = reqHeaders.get("x-forwarded-host") ?? reqHeaders.get("host");
+  if (!isRequestOnAdminHost(host, process.env.ADMIN_HOST)) {
+    notFound();
+  }
+
+  const session = await getCurrentAdminSession();
+  if (!session || !session.totpVerified) {
+    notFound();
+  }
+
+  return session;
+}
+
+/**
+ * Enforces ADMIN_HOST + CSRF + verified TOTP session for Admin API endpoints.
+ * Returns null so callers return HTTP 404 (never 403) when unauthorized.
+ */
+export async function requireVerifiedAdminApi(
+  req: NextRequest
+): Promise<VerifiedAdminContext | null> {
+  const host = req.headers.get("x-forwarded-host") ?? req.headers.get("host");
+  if (!isRequestOnAdminHost(host, process.env.ADMIN_HOST)) {
+    return null;
+  }
+
+  if (req.method !== "GET" && req.method !== "HEAD") {
+    if (!verifySameOriginCsrf(req)) {
+      return null;
+    }
+  }
+
+  const session = await getCurrentAdminSession();
+  if (!session || !session.totpVerified) {
+    return null;
+  }
+
+  return session;
+}
+
+export async function verifyOrEnrollAdminTotp(params: {
+  session: VerifiedAdminContext;
+  code: string;
+  pendingTotpSecret?: string;
+  ip: string;
+}): Promise<
+  | { ok: true; recoveryCodes?: string[] }
+  | { ok: false; error: string; locked?: boolean }
+> {
+  const adminUser = await prisma.adminUser.findUnique({
+    where: { id: params.session.adminUserId },
+  });
+  if (!adminUser) {
+    return { ok: false, error: "Admin account not found." };
+  }
+
+  if (adminUser.lockedUntil && adminUser.lockedUntil > new Date()) {
+    return {
+      ok: false,
+      locked: true,
+      error: "Account temporarily locked due to repeated failed attempts.",
+    };
+  }
+
+  const appSecret = getAdminEncryptionSecret();
+
+  // Enrollment path (first login when totpEnabled === false)
+  if (!adminUser.totpEnabled) {
+    if (!params.pendingTotpSecret) {
+      return {
+        ok: false,
+        error: "TOTP setup session expired. Refresh to generate a new QR code.",
+      };
+    }
+
+    const valid = verifyTotpCode({
+      secretBase32: params.pendingTotpSecret,
+      code: params.code,
+    });
+
+    if (!valid) {
+      await recordFailedAttempt(adminUser.id, adminUser.email, adminUser.failedAttempts, params.ip);
+      return { ok: false, error: "Invalid 6-digit authenticator code." };
+    }
+
+    const encrypted = encryptAdminSecret(params.pendingTotpSecret, appSecret);
+    const { plaintextCodes, codeHashes } = generateRecoveryCodes(8);
+
+    await prisma.$transaction(async (tx) => {
+      await tx.adminUser.update({
+        where: { id: adminUser.id },
+        data: {
+          totpSecretEncrypted: encrypted,
+          totpEnabled: true,
+          failedAttempts: 0,
+          lockedUntil: null,
+          lastLoginAt: new Date(),
+        },
+      });
+      await tx.adminRecoveryCode.deleteMany({
+        where: { adminUserId: adminUser.id },
+      });
+      await tx.adminRecoveryCode.createMany({
+        data: codeHashes.map((codeHash) => ({
+          adminUserId: adminUser.id,
+          codeHash,
+        })),
+      });
+      await tx.adminSession.update({
+        where: { id: params.session.sessionId },
+        data: { totpVerified: true },
+      });
+    });
+
+    await writeAdminAuditLog({
+      adminEmail: adminUser.email,
+      action: "admin.totp_enrolled",
+      target: adminUser.email,
+      ip: params.ip,
+    });
+
+    return { ok: true, recoveryCodes: plaintextCodes };
+  }
+
+  // Standard verification path (TOTP or recovery code)
+  const storedSecret = adminUser.totpSecretEncrypted
+    ? decryptAdminSecret(adminUser.totpSecretEncrypted, appSecret)
+    : "";
+
+  let verified = storedSecret
+    ? verifyTotpCode({ secretBase32: storedSecret, code: params.code })
+    : false;
+  let usedRecovery = false;
+
+  if (!verified) {
+    const candidateHash = hashRecoveryCode(params.code);
+    const recovery = await prisma.adminRecoveryCode.findFirst({
+      where: {
+        adminUserId: adminUser.id,
+        codeHash: candidateHash,
+        usedAt: null,
+      },
+    });
+    if (recovery) {
+      await prisma.adminRecoveryCode.update({
+        where: { id: recovery.id },
+        data: { usedAt: new Date() },
+      });
+      verified = true;
+      usedRecovery = true;
+    }
+  }
+
+  if (!verified) {
+    const locked = await recordFailedAttempt(
+      adminUser.id,
+      adminUser.email,
+      adminUser.failedAttempts,
+      params.ip
+    );
+    return {
+      ok: false,
+      locked,
+      error: locked
+        ? "Too many failed verification attempts. Locked for 15 minutes."
+        : "Invalid authenticator or recovery code.",
+    };
+  }
+
+  await prisma.$transaction([
+    prisma.adminUser.update({
+      where: { id: adminUser.id },
+      data: {
+        failedAttempts: 0,
+        lockedUntil: null,
+        lastLoginAt: new Date(),
+      },
+    }),
+    prisma.adminSession.update({
+      where: { id: params.session.sessionId },
+      data: { totpVerified: true },
+    }),
+  ]);
+
+  await writeAdminAuditLog({
+    adminEmail: adminUser.email,
+    action: usedRecovery ? "admin.login_recovery_code" : "admin.login",
+    target: adminUser.email,
+    ip: params.ip,
+  });
+
+  return { ok: true };
+}
+
+async function recordFailedAttempt(
+  adminUserId: string,
+  adminEmail: string,
+  currentFailures: number,
+  ip: string
+): Promise<boolean> {
+  const nextFailures = currentFailures + 1;
+  const shouldLock = nextFailures >= MAX_TOTP_FAILURES;
+
+  await prisma.adminUser.update({
+    where: { id: adminUserId },
+    data: {
+      failedAttempts: nextFailures,
+      ...(shouldLock
+        ? { lockedUntil: new Date(Date.now() + LOCKOUT_MINUTES * 60 * 1000) }
+        : {}),
+    },
+  });
+
+  await writeAdminAuditLog({
+    adminEmail,
+    action: shouldLock ? "admin.totp_locked" : "admin.totp_failed",
+    target: adminEmail,
+    metadata: { attempts: nextFailures },
+    ip,
+  });
+
+  return shouldLock;
+}
+
+export async function deleteAdminSessionByCookie(req?: NextRequest): Promise<void> {
+  try {
+    const cookieStore = await cookies();
+    const raw = cookieStore.get(ADMIN_SESSION_COOKIE_NAME)?.value;
+    if (!raw) return;
+
+    const session = await prisma.adminSession.findUnique({
+      where: { sessionToken: hashToken(raw) },
+      include: { adminUser: true },
+    });
+
+    await prisma.adminSession.deleteMany({
+      where: { sessionToken: hashToken(raw) },
+    });
+
+    if (session) {
+      await writeAdminAuditLog({
+        adminEmail: session.adminUser.email,
+        action: "admin.logout",
+        target: session.adminUser.email,
+        ip: req ? getClientIp(req) : null,
+      });
+    }
+  } catch {
+    // ignore cleanup failures
+  }
+}
