@@ -80,6 +80,11 @@ export async function POST(req: NextRequest) {
   ]);
 
   if (userDownloads >= dailyLimit || ipDownloads >= dailyLimit * 2) {
+    await prisma.rateLimitHit
+      .create({
+        data: { scope: "download_daily", actorKey: user.id, ip },
+      })
+      .catch(() => {});
     return NextResponse.json(
       {
         error: `Daily download limit (${dailyLimit}/day) reached. Please try again tomorrow.`,

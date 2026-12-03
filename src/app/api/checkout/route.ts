@@ -1,6 +1,12 @@
-import { MembershipTier, OrderStatus } from "@prisma/client";
+import { AnalyticsEventType, MembershipTier, OrderStatus } from "@prisma/client";
 import { NextRequest, NextResponse } from "next/server";
 import { z } from "zod";
+import {
+  AttributionSchema,
+  CONSENT_COOKIE_NAME,
+  sanitizeLandingPath,
+} from "@/lib/analytics/attribution";
+import { recordAnalyticsEvent } from "@/lib/analytics/events";
 import { prisma } from "@/lib/db";
 import {
   getPaymentProvider,
@@ -23,6 +29,8 @@ const CheckoutRequestSchema = z.object({
     .email("Please enter a valid email address.")
     .toLowerCase(),
   digitalWaiverAccepted: z.boolean().optional(),
+  anonSessionId: z.string().trim().max(80).optional(),
+  attribution: AttributionSchema.optional(),
 });
 
 const PROVIDER_DEFAULT_CURRENCY: Record<PaymentProviderName, SupportedCurrency> = {
@@ -99,6 +107,11 @@ export async function POST(req: NextRequest) {
       create: { email },
     });
 
+    const consentGranted =
+      req.cookies.get(CONSENT_COOKIE_NAME)?.value === "granted";
+    const attr = consentGranted ? parsed.data.attribution : undefined;
+    const anonSessionId = consentGranted ? parsed.data.anonSessionId : undefined;
+
     const pendingOrder = await prisma.order.create({
       data: {
         userId: user.id,
@@ -108,11 +121,31 @@ export async function POST(req: NextRequest) {
         amount: price.amount,
         currency: price.currency,
         status: OrderStatus.PENDING,
+        utmSource: attr?.utmSource ?? null,
+        utmMedium: attr?.utmMedium ?? null,
+        utmCampaign: attr?.utmCampaign ?? null,
+        referrerDomain: attr?.referrerDomain ?? null,
+        landingPage: sanitizeLandingPath(attr?.landingPage) ?? null,
         metadata: {
           digitalWaiverAccepted: Boolean(parsed.data.digitalWaiverAccepted),
+          ...(anonSessionId ? { anonSessionId } : {}),
         },
       },
     });
+
+    if (consentGranted && anonSessionId) {
+      await recordAnalyticsEvent({
+        eventType: AnalyticsEventType.CHECKOUT_STARTED,
+        anonSessionId,
+        path: "/checkout",
+        attribution: attr,
+        metadata: {
+          tier,
+          currency: price.currency,
+          provider: providerName,
+        },
+      }).catch(() => {});
+    }
 
     const appUrl = (process.env.APP_URL ?? req.nextUrl.origin).replace(/\/+$/, "");
     const successUrl = `${appUrl}/checkout/success?orderId=${encodeURIComponent(

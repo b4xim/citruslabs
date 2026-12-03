@@ -1,4 +1,5 @@
-import { OrderStatus, PaymentProvider as PrismaPaymentProvider, Prisma, PrismaClient, WebhookEventStatus } from "@prisma/client";
+import { AnalyticsEventType, OrderStatus, PaymentProvider as PrismaPaymentProvider, Prisma, PrismaClient, WebhookEventStatus } from "@prisma/client";
+import { recordAnalyticsEvent } from "@/lib/analytics/events";
 import { prisma } from "@/lib/db";
 import { sendEmail } from "@/lib/email";
 import { buildOrderConfirmationEmail } from "@/lib/email/templates";
@@ -168,6 +169,7 @@ export async function processVerifiedWebhookEvent(params: {
     }
 
     let shouldSendConfirmationEmail = false;
+    let newlyPaid = false;
 
     if (event.type === "paid") {
       if (event.currency && event.currency !== order.currency) {
@@ -182,6 +184,7 @@ export async function processVerifiedWebhookEvent(params: {
       }
       const grant = await grantEntitlement(order.id, db);
       shouldSendConfirmationEmail = grant.shouldSendConfirmationEmail;
+      newlyPaid = grant.granted && !grant.alreadyPaid;
     } else if (event.type === "failed") {
       if (order.status === OrderStatus.PENDING) {
         await db.order.update({
@@ -204,6 +207,31 @@ export async function processVerifiedWebhookEvent(params: {
         error: null,
       },
     });
+
+    if (newlyPaid && db === prisma) {
+      const meta = (order.metadata ?? {}) as Record<string, unknown>;
+      const anonSessionId =
+        typeof meta.anonSessionId === "string"
+          ? meta.anonSessionId
+          : `ord_${order.id}`;
+      recordAnalyticsEvent({
+        eventType: AnalyticsEventType.PURCHASE,
+        anonSessionId,
+        path: "/checkout/success",
+        attribution: {
+          utmSource: order.utmSource ?? undefined,
+          utmMedium: order.utmMedium ?? undefined,
+          utmCampaign: order.utmCampaign ?? undefined,
+          referrerDomain: order.referrerDomain ?? undefined,
+          landingPage: order.landingPage ?? undefined,
+        },
+        metadata: {
+          tier: order.tier,
+          currency: order.currency,
+          provider: event.provider,
+        },
+      }).catch(() => {});
+    }
 
     if (shouldSendConfirmationEmail && params.sendEmailFn !== undefined) {
       const appUrl = process.env.APP_URL ?? "http://localhost:3000";

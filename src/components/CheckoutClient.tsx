@@ -3,6 +3,7 @@
 import { useState } from "react";
 import { ArrowRight, Check, Globe2, Lock, Smartphone } from "lucide-react";
 import { MembershipTier } from "@prisma/client";
+import { getStoredFirstTouchAttribution } from "@/lib/analytics/client";
 import { formatCurrencyAmount } from "@/lib/email/templates";
 import type { TierPriceTable } from "@/lib/payments/pricing";
 
@@ -45,6 +46,7 @@ export function CheckoutClient({
 
     setLoading(true);
     try {
+      const { anonSessionId, attribution } = getStoredFirstTouchAttribution();
       const res = await fetch("/api/checkout", {
         method: "POST",
         headers: { "Content-Type": "application/json" },
@@ -54,6 +56,8 @@ export function CheckoutClient({
           currency,
           email,
           digitalWaiverAccepted: true,
+          anonSessionId,
+          attribution,
         }),
       });
 

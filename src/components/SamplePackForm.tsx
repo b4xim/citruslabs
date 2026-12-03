@@ -3,6 +3,7 @@
 import { useState } from "react";
 import Link from "next/link";
 import { ArrowRight, CheckCircle2 } from "lucide-react";
+import { getStoredFirstTouchAttribution } from "@/lib/analytics/client";
 
 export function SamplePackForm() {
   const [email, setEmail] = useState("");
@@ -15,10 +16,11 @@ export function SamplePackForm() {
     setMessage("");
 
     try {
+      const { anonSessionId, attribution } = getStoredFirstTouchAttribution();
       const res = await fetch("/api/sample-pack", {
         method: "POST",
         headers: { "Content-Type": "application/json" },
-        body: JSON.stringify({ email }),
+        body: JSON.stringify({ email, anonSessionId, attribution }),
       });
       const data = await res.json();
       if (!res.ok) {

@@ -36,6 +36,11 @@ export default async function LoginPage({
 
       <section className="mx-auto max-w-md px-6 pb-20 pt-10">
         <div className="rounded-[28px] border border-white/[0.08] bg-[#141414] p-7 sm:p-9">
+          <img
+            src="/brand/logo-mark.png"
+            alt="CitrusLabs mark"
+            className="mb-4 h-9 w-auto"
+          />
           <p className="text-xs font-medium text-[#FF5A1F]">
             Passwordless Sign-In
           </p>

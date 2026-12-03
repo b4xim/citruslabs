@@ -73,6 +73,14 @@ enum DeliveryMethod {
   EMAIL
 }
 
+enum AnalyticsEventType {
+  PAGE_VIEW        @map("page_view")
+  SIGNUP           @map("signup")
+  CHECKOUT_STARTED @map("checkout_started")
+  PURCHASE         @map("purchase")
+  DOWNLOAD         @map("download")
+}
+
 model User {
   id            String    @id @default(cuid())
   email         String    @unique
@@ -159,6 +167,11 @@ model Order {
   status                  OrderStatus     @default(PENDING)
   paidAt                  DateTime?       @map("paid_at")
   confirmationEmailSentAt DateTime?       @map("confirmation_email_sent_at")
+  utmSource               String?         @map("utm_source")
+  utmMedium               String?         @map("utm_medium")
+  utmCampaign             String?         @map("utm_campaign")
+  referrerDomain          String?         @map("referrer_domain")
+  landingPage             String?         @map("landing_page")
   metadata                Json?
   createdAt               DateTime        @default(now()) @map("created_at")
   updatedAt               DateTime        @updatedAt @map("updated_at")
@@ -315,12 +328,36 @@ model Download {
 }
 
 model EmailSignup {
-  id        String   @id @default(cuid())
-  email     String   @unique
-  source    String   @default("sample_pack")
-  createdAt DateTime @default(now()) @map("created_at")
+  id             String   @id @default(cuid())
+  email          String   @unique
+  source         String   @default("sample_pack")
+  utmSource      String?  @map("utm_source")
+  utmMedium      String?  @map("utm_medium")
+  utmCampaign    String?  @map("utm_campaign")
+  referrerDomain String?  @map("referrer_domain")
+  landingPage    String?  @map("landing_page")
+  createdAt      DateTime @default(now()) @map("created_at")
 
   @@map("email_signups")
+}
+
+model AnalyticsEvent {
+  id             String             @id @default(cuid())
+  eventType      AnalyticsEventType @map("event_type")
+  anonSessionId  String             @map("anon_session_id")
+  path           String
+  utmSource      String?            @map("utm_source")
+  utmMedium      String?            @map("utm_medium")
+  utmCampaign    String?            @map("utm_campaign")
+  referrerDomain String?            @map("referrer_domain")
+  landingPage    String?            @map("landing_page")
+  metadata       Json?
+  createdAt      DateTime           @default(now()) @map("created_at")
+
+  @@index([eventType, createdAt])
+  @@index([anonSessionId, createdAt])
+  @@index([utmSource, createdAt])
+  @@map("events")
 }
 
 model AdminUser {
@@ -389,4 +426,15 @@ model AdminAuditLog {
   @@index([adminEmail, timestamp])
   @@index([action, timestamp])
   @@map("admin_audit_log")
+}
+
+model RateLimitHit {
+  id        String   @id @default(cuid())
+  scope     String
+  actorKey  String   @map("actor_key")
+  ip        String?
+  createdAt DateTime @default(now()) @map("created_at")
+
+  @@index([scope, createdAt])
+  @@map("rate_limit_hits")
 }

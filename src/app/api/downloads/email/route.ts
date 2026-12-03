@@ -93,6 +93,11 @@ export async function POST(req: NextRequest) {
   ]);
 
   if (userEmails >= hourlyLimit || ipEmails >= hourlyLimit * 2) {
+    await prisma.rateLimitHit
+      .create({
+        data: { scope: "email_hourly", actorKey: user.id, ip },
+      })
+      .catch(() => {});
     return NextResponse.json(
       {
         error: `Hourly email delivery limit (${hourlyLimit}/hour) reached. Please try again later.`,

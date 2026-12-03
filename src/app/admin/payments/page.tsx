@@ -1,4 +1,4 @@
-import Link from "next/link";
+import { AdminShell } from "@/components/admin/AdminShell";
 import { requireVerifiedAdminPage } from "@/lib/admin/auth";
 import { getAdminApiBasePath, getAdminUiBasePath } from "@/lib/admin/gate";
 import { WebhookReplayButton } from "@/components/WebhookReplayButton";
@@ -48,25 +48,14 @@ export default async function AdminPaymentsPage() {
   ]);
 
   return (
-    <main className="min-h-screen bg-[#0B0B0B] px-6 py-10 text-white">
-      <div className="mx-auto max-w-6xl space-y-10">
-        <div className="flex flex-wrap items-center justify-between gap-4 border-b border-white/10 pb-6">
-          <div>
-            <Link
-              href={uiBasePath}
-              className="text-xs font-medium text-[#FF5A1F] hover:underline"
-            >
-              ← Admin Console ({admin.email})
-            </Link>
-            <h1 className="mt-1 text-3xl font-semibold tracking-tight">
-              Orders &amp; Webhook Replay
-            </h1>
-          </div>
-          <span className="rounded-full border border-white/10 bg-[#151515] px-4 py-1.5 text-xs text-neutral-300">
-            {orders.length} orders · {webhookEvents.length} webhooks
-          </span>
-        </div>
-
+    <AdminShell
+      adminEmail={admin.email}
+      uiBasePath={uiBasePath}
+      apiBasePath={apiBasePath}
+      activeTab="health"
+      title="Payments & Webhook Events"
+      subtitle={`${orders.length} recent orders · ${webhookEvents.length} recent webhooks`}
+    >
         {/* Orders Table */}
         <section className="rounded-[24px] border border-white/[0.08] bg-[#141414] p-6">
           <h2 className="text-lg font-semibold text-white">Recent Orders</h2>
@@ -176,7 +165,6 @@ export default async function AdminPaymentsPage() {
             </table>
           </div>
         </section>
-      </div>
-    </main>
+    </AdminShell>
   );
 }

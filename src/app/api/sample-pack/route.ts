@@ -1,9 +1,18 @@
+import { AnalyticsEventType } from "@prisma/client";
 import { NextRequest, NextResponse } from "next/server";
 import { z } from "zod";
+import {
+  AttributionSchema,
+  CONSENT_COOKIE_NAME,
+  sanitizeLandingPath,
+} from "@/lib/analytics/attribution";
+import { recordAnalyticsEvent } from "@/lib/analytics/events";
 import { prisma } from "@/lib/db";
 
 const SamplePackSchema = z.object({
   email: z.string().trim().email("Please enter a valid email address.").toLowerCase(),
+  anonSessionId: z.string().trim().max(80).optional(),
+  attribution: AttributionSchema.optional(),
 });
 
 export async function POST(req: NextRequest) {
@@ -18,14 +27,32 @@ export async function POST(req: NextRequest) {
       );
     }
 
+    const consentGranted =
+      req.cookies.get(CONSENT_COOKIE_NAME)?.value === "granted";
+    const attr = consentGranted ? parsed.data.attribution : undefined;
+
     await prisma.emailSignup.upsert({
       where: { email: parsed.data.email },
       update: {},
       create: {
         email: parsed.data.email,
         source: "sample_pack",
+        utmSource: attr?.utmSource ?? null,
+        utmMedium: attr?.utmMedium ?? null,
+        utmCampaign: attr?.utmCampaign ?? null,
+        referrerDomain: attr?.referrerDomain ?? null,
+        landingPage: sanitizeLandingPath(attr?.landingPage) ?? null,
       },
     });
+
+    if (consentGranted && parsed.data.anonSessionId) {
+      await recordAnalyticsEvent({
+        eventType: AnalyticsEventType.SIGNUP,
+        anonSessionId: parsed.data.anonSessionId,
+        path: "/",
+        attribution: attr,
+      }).catch(() => {});
+    }
 
     return NextResponse.json({
       ok: true,

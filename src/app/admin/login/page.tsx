@@ -41,7 +41,12 @@ export default async function AdminLoginPage({
   return (
     <main className="flex min-h-screen items-center justify-center bg-[#0B0B0B] px-6 text-white">
       <div className="w-full max-w-sm rounded-[24px] border border-white/10 bg-[#141414] p-7">
-        <p className="text-xs font-medium text-[#FF5A1F]">CitrusLabs Admin</p>
+        <img
+          src="/brand/logo-lockup.png"
+          alt="CitrusLabs"
+          className="mb-4 h-7 w-auto"
+        />
+        <p className="text-xs font-medium text-[#FF5A1F]">Admin Console</p>
         <h1 className="mt-1.5 text-2xl font-semibold tracking-tight">
           Private Operations Sign-In
         </h1>

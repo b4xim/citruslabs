@@ -2,6 +2,7 @@
 
 import { useState } from "react";
 import { CheckCircle2, Download, Mail } from "lucide-react";
+import { trackClientEvent } from "@/lib/analytics/client";
 import { DEVICE_LABELS } from "@/lib/constants";
 import type { DeviceType } from "@prisma/client";
 
@@ -55,6 +56,11 @@ export function VaultVariantActions({ variants }: { variants: VariantItem[] }) {
           (data.expiresInSeconds ?? 300) / 60
         )} min).`,
       });
+      trackClientEvent({
+        eventType: "download",
+        path: window.location.pathname,
+        metadata: { deliveryMethod: "DIRECT" },
+      });
     } catch {
       setFeedback({ type: "error", text: "Network error requesting download." });
     } finally {
@@ -79,6 +85,11 @@ export function VaultVariantActions({ variants }: { variants: VariantItem[] }) {
       }
 
       setFeedback({ type: "ok", text: data.message });
+      trackClientEvent({
+        eventType: "download",
+        path: window.location.pathname,
+        metadata: { deliveryMethod: "EMAIL" },
+      });
     } catch {
       setFeedback({ type: "error", text: "Network error sending email." });
     } finally {

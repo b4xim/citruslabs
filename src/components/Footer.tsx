@@ -1,14 +1,19 @@
 import Link from "next/link";
+import { CookiePreferencesButton } from "./CookiePreferencesButton";
 
 export function Footer() {
   return (
     <footer className="mx-auto mt-24 max-w-6xl border-t border-white/[0.08] px-6 py-10 text-sm text-neutral-400">
       <div className="flex flex-col justify-between gap-6 sm:flex-row sm:items-center">
         <div>
-          <span className="text-base font-semibold tracking-tight text-white">
-            CitrusLabs<span className="text-[#FF5416]">.</span>
-          </span>
-          <p className="mt-1 text-xs text-neutral-500">
+          <Link href="/" aria-label="CitrusLabs home" className="inline-block">
+            <img
+              src="/brand/logo-wordmark.png"
+              alt="CitrusLabs"
+              className="h-6 w-auto"
+            />
+          </Link>
+          <p className="mt-2 text-xs text-neutral-500">
             AI-generated oil-painting wallpapers for personal desktop, ultrawide,
             tablet, and mobile displays.
           </p>
@@ -36,6 +41,7 @@ export function Footer() {
           <Link href="/contact" className="hover:text-white">
             Contact
           </Link>
+          <CookiePreferencesButton />
         </div>
       </div>
     </footer>

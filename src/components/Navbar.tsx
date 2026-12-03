@@ -19,9 +19,14 @@ export async function Navbar({ embedded = false }: NavbarProps) {
     >
       <Link
         href="/"
-        className="text-base font-semibold tracking-tight text-white transition-opacity hover:opacity-85"
+        aria-label="CitrusLabs home"
+        className="inline-flex items-center transition-opacity hover:opacity-90"
       >
-        CitrusLabs<span className="text-[#FF5416]">.</span>
+        <img
+          src={embedded ? "/brand/logo-white.png" : "/brand/logo-lockup.png"}
+          alt="CitrusLabs"
+          className={embedded ? "h-6 w-auto sm:h-7" : "h-7 w-auto sm:h-8"}
+        />
       </Link>
 
       <nav className="hidden items-center gap-7 text-sm text-neutral-300 md:flex">
