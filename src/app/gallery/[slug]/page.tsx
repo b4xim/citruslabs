@@ -59,7 +59,7 @@ export default async function WallpaperDetailPage({
     <main className="min-h-screen bg-[#0B0B0B] text-white">
       <Navbar />
 
-      <section className="mx-auto max-w-6xl px-6 pt-4 lg:max-w-[1440px] lg:px-10 2xl:max-w-[1640px]">
+      <section className="mx-auto max-w-6xl px-6 pt-4 lg:max-w-[1800px] lg:px-12 xl:px-16">
         <div className="flex items-center justify-between gap-4">
           <Link
             href={user ? "/vault" : "/gallery"}
@@ -149,7 +149,7 @@ export default async function WallpaperDetailPage({
                 </div>
                 <div className="inline-flex items-center gap-1.5 rounded-full border border-white/10 bg-[#0B0B0B] px-3 py-1.5">
                   <Palette className="h-3.5 w-3.5 text-[#FF5416]" />
-                  <span>AI Oil-Painting Style</span>
+                  <span>Impasto Oil-Painting Style</span>
                 </div>
               </div>
 
@@ -174,7 +174,7 @@ export default async function WallpaperDetailPage({
                 <Monitor className="h-4 w-4 text-[#FF5416]" />
                 <span>
                   {isEntitled
-                    ? "Download or Email Full-Res Sizes"
+                    ? "Download Full-Res Sizes"
                     : `Available Display Sizes (${wallpaper.variants.length})`}
                 </span>
               </div>
@@ -216,8 +216,8 @@ export default async function WallpaperDetailPage({
                     <span>Free Sample Wallpaper</span>
                   </div>
                   <p className="mt-2 text-xs leading-relaxed text-neutral-400">
-                    Sign in with your email via passwordless magic link to
-                    download or email yourself all 5 unwatermarked resolutions.
+                    Sign in with your account to directly download all 5
+                    unwatermarked resolutions for free.
                   </p>
                   <div className="mt-4">
                     <PillButton

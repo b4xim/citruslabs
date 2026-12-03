@@ -3,7 +3,7 @@ import { CookiePreferencesButton } from "./CookiePreferencesButton";
 
 export function Footer() {
   return (
-    <footer className="mx-auto mt-24 max-w-6xl border-t border-white/[0.08] px-6 py-10 text-sm text-neutral-400 lg:max-w-[1440px] lg:px-10 2xl:max-w-[1640px]">
+    <footer className="mx-auto mt-24 max-w-6xl border-t border-white/[0.08] px-6 py-10 text-sm text-neutral-400 lg:max-w-[1800px] lg:px-12 xl:px-16">
       <div className="flex flex-col justify-between gap-6 sm:flex-row sm:items-center">
         <div>
           <Link href="/" aria-label="CitrusLabs home" className="inline-block">
@@ -14,7 +14,7 @@ export function Footer() {
             />
           </Link>
           <p className="mt-2 text-xs text-neutral-500">
-            AI-generated oil-painting wallpapers for personal desktop, ultrawide,
+            Curated oil-painting wallpapers for personal desktop, ultrawide,
             tablet, and mobile displays.
           </p>
         </div>

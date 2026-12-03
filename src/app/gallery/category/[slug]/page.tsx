@@ -27,10 +27,10 @@ export async function generateMetadata({
   }
 
   return {
-    title: `${category.name} AI Oil-Painting Wallpapers — CitrusLabs`,
+    title: `${category.name} Oil-Painting Wallpapers — CitrusLabs`,
     description:
       category.description ??
-      `Explore curated ${category.name} AI-generated impasto oil-painting wallpapers for 4K desktop, ultrawide, iPad, and phone.`,
+      `Explore curated ${category.name} impasto oil-painting wallpapers for 4K desktop, ultrawide, iPad, and phone.`,
   };
 }
 
@@ -53,7 +53,7 @@ export default async function CategoryLandingPage({
     <main className="min-h-screen bg-[#0B0B0B] text-white">
       <Navbar />
 
-      <section className="mx-auto max-w-6xl px-6 pb-14 pt-4 lg:max-w-[1440px] lg:px-10 2xl:max-w-[1640px]">
+      <section className="mx-auto max-w-6xl px-6 pb-14 pt-4 lg:max-w-[1800px] lg:px-12 xl:px-16">
         <Link
           href="/gallery"
           className="inline-flex items-center gap-2 text-xs font-medium text-neutral-400 hover:text-white"

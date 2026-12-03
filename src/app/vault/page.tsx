@@ -82,7 +82,7 @@ export default async function VaultPage({ searchParams }: VaultPageProps) {
     <main className="min-h-screen bg-[#0B0B0B] text-white">
       <Navbar />
 
-      <section className="mx-auto max-w-6xl px-6 pb-10 pt-6 lg:max-w-[1440px] lg:px-10 2xl:max-w-[1640px]">
+      <section className="mx-auto max-w-6xl px-6 pb-10 pt-6 lg:max-w-[1800px] lg:px-12 xl:px-16">
         <div className="flex flex-col justify-between gap-6 md:flex-row md:items-end">
           <div>
             <p className="text-xs font-medium text-[#FF5A1F]">
@@ -214,7 +214,7 @@ export default async function VaultPage({ searchParams }: VaultPageProps) {
                       href={`/gallery/${wp.slug}`}
                       className="font-medium text-neutral-200 hover:text-[#FF5416]"
                     >
-                      {unlocked ? "Download / Email →" : "Unlock →"}
+                      {unlocked ? "Download →" : "Unlock →"}
                     </Link>
                   </div>
                 </div>

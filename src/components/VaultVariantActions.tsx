@@ -1,7 +1,7 @@
 "use client";
 
 import { useState } from "react";
-import { CheckCircle2, Download, Mail } from "lucide-react";
+import { CheckCircle2, Download } from "lucide-react";
 import { trackClientEvent } from "@/lib/analytics/client";
 import { DEVICE_LABELS } from "@/lib/constants";
 import type { DeviceType } from "@prisma/client";
@@ -42,7 +42,6 @@ export function VaultVariantActions({ variants }: { variants: VariantItem[] }) {
         return;
       }
 
-      // Trigger file download from expiring signed URL
       const a = document.createElement("a");
       a.href = data.downloadUrl;
       a.download = data.filename ?? "citruslabs-wallpaper";
@@ -68,35 +67,6 @@ export function VaultVariantActions({ variants }: { variants: VariantItem[] }) {
     }
   }
 
-  async function handleEmail(fileId: string) {
-    setBusyKey(`em:${fileId}`);
-    setFeedback(null);
-
-    try {
-      const res = await fetch("/api/downloads/email", {
-        method: "POST",
-        headers: { "Content-Type": "application/json" },
-        body: JSON.stringify({ fileId }),
-      });
-      const data = await res.json();
-      if (!res.ok) {
-        setFeedback({ type: "error", text: data.error ?? "Email delivery failed." });
-        return;
-      }
-
-      setFeedback({ type: "ok", text: data.message });
-      trackClientEvent({
-        eventType: "download",
-        path: window.location.pathname,
-        metadata: { deliveryMethod: "EMAIL" },
-      });
-    } catch {
-      setFeedback({ type: "error", text: "Network error sending email." });
-    } finally {
-      setBusyKey(null);
-    }
-  }
-
   return (
     <div className="space-y-3">
       <ul className="divide-y divide-white/[0.06] text-xs">
@@ -115,31 +85,17 @@ export function VaultVariantActions({ variants }: { variants: VariantItem[] }) {
               </p>
             </div>
 
-            <div className="flex items-center gap-2">
-              <button
-                type="button"
-                onClick={() => handleDownload(v.id)}
-                disabled={busyKey !== null}
-                className="inline-flex items-center gap-1.5 rounded-full bg-[#FF5416] px-3.5 py-1.5 text-xs font-medium text-white transition-colors hover:bg-[#FF672F] disabled:opacity-50"
-              >
-                <Download className="h-3.5 w-3.5" />
-                <span>
-                  {busyKey === `dl:${v.id}` ? "Preparing..." : "Download"}
-                </span>
-              </button>
-
-              <button
-                type="button"
-                onClick={() => handleEmail(v.id)}
-                disabled={busyKey !== null}
-                className="inline-flex items-center gap-1.5 rounded-full border border-white/15 bg-[#1D1D1D] px-3.5 py-1.5 text-xs font-medium text-neutral-200 transition-colors hover:border-[#FF5416] hover:text-white disabled:opacity-50"
-              >
-                <Mail className="h-3.5 w-3.5" />
-                <span>
-                  {busyKey === `em:${v.id}` ? "Sending..." : "Email me"}
-                </span>
-              </button>
-            </div>
+            <button
+              type="button"
+              onClick={() => handleDownload(v.id)}
+              disabled={busyKey !== null}
+              className="inline-flex items-center gap-1.5 rounded-full bg-[#FF5416] px-4 py-1.5 text-xs font-medium text-white transition-colors hover:bg-[#FF672F] disabled:opacity-50"
+            >
+              <Download className="h-3.5 w-3.5" />
+              <span>
+                {busyKey === `dl:${v.id}` ? "Preparing..." : "Download"}
+              </span>
+            </button>
           </li>
         ))}
       </ul>

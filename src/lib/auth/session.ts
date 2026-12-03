@@ -1,12 +1,12 @@
 import crypto from "crypto";
 import { cookies } from "next/headers";
-import { NextRequest } from "next/server";
+import { NextRequest, NextResponse } from "next/server";
 import { prisma } from "@/lib/db";
 import { EffectiveUserTier, resolveHighestActiveTier } from "./entitlements";
+import { hashPassword, verifyPasswordMatch } from "./password";
 
 export const SESSION_COOKIE_NAME = "citruslabs_session";
 const SESSION_TTL_DAYS = 30;
-const MAGIC_LINK_TTL_MINUTES = 15;
 
 export interface AuthenticatedUser {
   id: string;
@@ -19,9 +19,24 @@ export function hashToken(rawToken: string): string {
   return crypto.createHash("sha256").update(rawToken, "utf8").digest("hex");
 }
 
+export function sanitizeNextRedirect(
+  rawNext: string | null | undefined,
+  fallback = "/vault"
+): string {
+  if (
+    rawNext &&
+    rawNext.startsWith("/") &&
+    !rawNext.startsWith("//") &&
+    !rawNext.startsWith("/api/auth")
+  ) {
+    return rawNext;
+  }
+  return fallback;
+}
+
 export function verifySameOriginCsrf(req: NextRequest): boolean {
   const origin = req.headers.get("origin");
-  if (!origin) return true; // Non-browser clients / same-origin form posts without Origin
+  if (!origin) return true;
 
   const appUrl = process.env.APP_URL;
   const requestOrigin = req.nextUrl.origin;
@@ -29,88 +44,19 @@ export function verifySameOriginCsrf(req: NextRequest): boolean {
 
   if (origin === requestOrigin) return true;
   if (appUrl && origin === appUrl.replace(/\/+$/, "")) return true;
-  if (hostHeader && (origin === `https://${hostHeader}` || origin === `http://${hostHeader}`)) {
+  if (
+    hostHeader &&
+    (origin === `https://${hostHeader}` || origin === `http://${hostHeader}`)
+  ) {
     return true;
   }
   return false;
 }
 
-export async function createMagicLinkToken(email: string): Promise<{
-  rawToken: string;
+export async function createUserSession(userId: string): Promise<{
+  sessionToken: string;
   expiresAt: Date;
 }> {
-  const normalizedEmail = email.trim().toLowerCase();
-  const rawToken = crypto.randomBytes(32).toString("hex");
-  const tokenHash = hashToken(rawToken);
-  const expiresAt = new Date(Date.now() + MAGIC_LINK_TTL_MINUTES * 60 * 1000);
-
-  // Remove stale tokens for this identifier
-  await prisma.verificationToken.deleteMany({
-    where: {
-      identifier: normalizedEmail,
-      expires: { lt: new Date() },
-    },
-  });
-
-  await prisma.verificationToken.create({
-    data: {
-      identifier: normalizedEmail,
-      token: tokenHash,
-      expires: expiresAt,
-    },
-  });
-
-  return { rawToken, expiresAt };
-}
-
-export async function verifyMagicLinkAndCreateSession(params: {
-  email: string;
-  rawToken: string;
-}): Promise<{ sessionToken: string; expiresAt: Date; userId: string } | null> {
-  const normalizedEmail = params.email.trim().toLowerCase();
-  const tokenHash = hashToken(params.rawToken);
-
-  const record = await prisma.verificationToken.findUnique({
-    where: {
-      identifier_token: {
-        identifier: normalizedEmail,
-        token: tokenHash,
-      },
-    },
-  });
-
-  if (!record || record.expires < new Date()) {
-    if (record) {
-      await prisma.verificationToken.delete({
-        where: {
-          identifier_token: {
-            identifier: normalizedEmail,
-            token: tokenHash,
-          },
-        },
-      }).catch(() => {});
-    }
-    return null;
-  }
-
-  // Single-use token: delete atomically
-  const deleted = await prisma.verificationToken.deleteMany({
-    where: {
-      identifier: normalizedEmail,
-      token: tokenHash,
-    },
-  });
-  if (deleted.count !== 1) return null;
-
-  const user = await prisma.user.upsert({
-    where: { email: normalizedEmail },
-    update: { emailVerified: new Date() },
-    create: {
-      email: normalizedEmail,
-      emailVerified: new Date(),
-    },
-  });
-
   const sessionToken = crypto.randomBytes(32).toString("hex");
   const expiresAt = new Date(
     Date.now() + SESSION_TTL_DAYS * 24 * 60 * 60 * 1000
@@ -119,12 +65,197 @@ export async function verifyMagicLinkAndCreateSession(params: {
   await prisma.session.create({
     data: {
       sessionToken: hashToken(sessionToken),
-      userId: user.id,
+      userId,
       expires: expiresAt,
     },
   });
 
-  return { sessionToken, expiresAt, userId: user.id };
+  return { sessionToken, expiresAt };
+}
+
+export function attachUserSessionCookie(
+  res: NextResponse,
+  sessionToken: string,
+  expiresAt: Date
+): void {
+  res.cookies.set(SESSION_COOKIE_NAME, sessionToken, {
+    httpOnly: true,
+    sameSite: "lax",
+    secure: process.env.NODE_ENV === "production",
+    path: "/",
+    expires: expiresAt,
+  });
+}
+
+export async function registerUserWithEmail(params: {
+  email: string;
+  password: string;
+  name?: string;
+}): Promise<
+  | { ok: true; userId: string; sessionToken: string; expiresAt: Date }
+  | { ok: false; status: number; error: string }
+> {
+  const normalizedEmail = params.email.trim().toLowerCase();
+  const cleanName = params.name?.trim() || null;
+  const passwordHash = hashPassword(params.password);
+
+  const existing = await prisma.user.findUnique({
+    where: { email: normalizedEmail },
+    select: { id: true, passwordHash: true, name: true },
+  });
+
+  if (existing?.passwordHash) {
+    return {
+      ok: false,
+      status: 409,
+      error: "An account with this email already exists. Please sign in.",
+    };
+  }
+
+  const user = existing
+    ? await prisma.user.update({
+        where: { id: existing.id },
+        data: {
+          passwordHash,
+          name: cleanName ?? existing.name,
+          emailVerified: new Date(),
+        },
+        select: { id: true },
+      })
+    : await prisma.user.create({
+        data: {
+          email: normalizedEmail,
+          name: cleanName,
+          passwordHash,
+          emailVerified: new Date(),
+        },
+        select: { id: true },
+      });
+
+  const session = await createUserSession(user.id);
+  return { ok: true, userId: user.id, ...session };
+}
+
+export async function authenticateUserWithPassword(params: {
+  email: string;
+  password: string;
+}): Promise<
+  | { ok: true; userId: string; sessionToken: string; expiresAt: Date }
+  | { ok: false; error: string }
+> {
+  const normalizedEmail = params.email.trim().toLowerCase();
+  const user = await prisma.user.findUnique({
+    where: { email: normalizedEmail },
+    select: { id: true, passwordHash: true },
+  });
+
+  if (!user || !user.passwordHash) {
+    // Perform dummy hash comparison so timing stays consistent
+    verifyPasswordMatch(params.password, undefined);
+    return { ok: false, error: "Invalid email or password." };
+  }
+
+  if (!verifyPasswordMatch(params.password, user.passwordHash)) {
+    return { ok: false, error: "Invalid email or password." };
+  }
+
+  const session = await createUserSession(user.id);
+  return { ok: true, userId: user.id, ...session };
+}
+
+export async function findOrCreateGoogleUser(params: {
+  googleAccountId: string;
+  email: string;
+  name?: string | null;
+  accessToken?: string;
+  refreshToken?: string;
+  expiresIn?: number;
+  idToken?: string;
+}): Promise<{ userId: string; sessionToken: string; expiresAt: Date }> {
+  const normalizedEmail = params.email.trim().toLowerCase();
+  const cleanName = params.name?.trim() || null;
+
+  const existingAccount = await prisma.account.findUnique({
+    where: {
+      provider_providerAccountId: {
+        provider: "google",
+        providerAccountId: params.googleAccountId,
+      },
+    },
+    select: { userId: true },
+  });
+
+  let userId: string;
+
+  if (existingAccount) {
+    userId = existingAccount.userId;
+    await prisma.user.update({
+      where: { id: userId },
+      data: {
+        emailVerified: new Date(),
+        ...(cleanName ? { name: cleanName } : {}),
+      },
+    });
+  } else {
+    const userByEmail = await prisma.user.findUnique({
+      where: { email: normalizedEmail },
+      select: { id: true, name: true },
+    });
+
+    const user = userByEmail
+      ? await prisma.user.update({
+          where: { id: userByEmail.id },
+          data: {
+            emailVerified: new Date(),
+            name: userByEmail.name ?? cleanName,
+          },
+          select: { id: true },
+        })
+      : await prisma.user.create({
+          data: {
+            email: normalizedEmail,
+            name: cleanName,
+            emailVerified: new Date(),
+          },
+          select: { id: true },
+        });
+
+    userId = user.id;
+
+    await prisma.account.upsert({
+      where: {
+        provider_providerAccountId: {
+          provider: "google",
+          providerAccountId: params.googleAccountId,
+        },
+      },
+      update: {
+        access_token: params.accessToken,
+        refresh_token: params.refreshToken,
+        expires_at: params.expiresIn
+          ? Math.floor(Date.now() / 1000) + params.expiresIn
+          : null,
+        id_token: params.idToken,
+      },
+      create: {
+        userId,
+        type: "oauth",
+        provider: "google",
+        providerAccountId: params.googleAccountId,
+        access_token: params.accessToken,
+        refresh_token: params.refreshToken,
+        expires_at: params.expiresIn
+          ? Math.floor(Date.now() / 1000) + params.expiresIn
+          : null,
+        token_type: "Bearer",
+        scope: "openid email profile",
+        id_token: params.idToken,
+      },
+    });
+  }
+
+  const session = await createUserSession(userId);
+  return { userId, ...session };
 }
 
 export async function getCurrentUser(): Promise<AuthenticatedUser | null> {

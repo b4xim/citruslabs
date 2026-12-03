@@ -23,7 +23,7 @@ export function CheckoutClient({
   regionHintSource,
 }: CheckoutClientProps) {
   const [tier, setTier] = useState<MembershipTier>(initialTier);
-  const [method, setMethod] = useState<"dodo" | "youpi">(initialMethod);
+  const method = initialMethod;
   const [email, setEmail] = useState(initialEmail);
   const [waiverAccepted, setWaiverAccepted] = useState(false);
   const [loading, setLoading] = useState(false);
@@ -106,7 +106,7 @@ export function CheckoutClient({
                 {
                   id: MembershipTier.PRO,
                   name: "Pro Vault",
-                  desc: "Every wallpaper + future drops + email delivery",
+                  desc: "Every wallpaper + future drops + direct downloads",
                 },
               ] as const
             ).map((opt) => {
@@ -141,7 +141,7 @@ export function CheckoutClient({
           </div>
         </div>
 
-        {/* Step 2: Payment Method & Currency */}
+        {/* Step 2: Region-Matched Payment Method & Currency */}
         <div className="rounded-[24px] border border-white/[0.08] bg-[#141414] p-6">
           <div className="flex flex-wrap items-center justify-between gap-2">
             <div>
@@ -149,68 +149,56 @@ export function CheckoutClient({
                 Step 2 · Payment Method
               </p>
               <h2 className="mt-1 text-xl font-semibold tracking-tight text-white">
-                Select Currency &amp; Gateway
+                {method === "youpi"
+                  ? "Indian UPI Checkout (INR)"
+                  : "International Checkout (USD)"}
               </h2>
             </div>
             <span className="text-[11px] text-neutral-500">
               {regionHintSource === "default"
-                ? "Switch anytime"
-                : "Suggested for your region — switch anytime"}
+                ? "Standard region pricing"
+                : "Matched automatically for your location"}
             </span>
           </div>
 
-          <div className="mt-4 space-y-3">
-            <button
-              type="button"
-              onClick={() => setMethod("dodo")}
-              className={`flex w-full items-start gap-3.5 rounded-2xl border p-4 text-left transition-all ${
-                method === "dodo"
-                  ? "border-[#FF5416] bg-[#FF5416]/10"
-                  : "border-white/10 bg-[#0B0B0B] hover:border-white/25"
-              }`}
-            >
-              <Globe2 className="mt-0.5 h-5 w-5 shrink-0 text-[#FF5416]" />
-              <div className="flex-1">
-                <div className="flex items-center justify-between gap-2">
-                  <span className="text-sm font-semibold text-white">
-                    Card, Apple Pay, Google Pay, PayPal (International)
-                  </span>
-                  <span className="rounded-full border border-white/15 px-2.5 py-0.5 text-[11px] font-medium text-neutral-200">
-                    USD
-                  </span>
+          <div className="mt-4">
+            {method === "youpi" ? (
+              <div className="flex w-full items-start gap-3.5 rounded-2xl border border-[#FF5416] bg-[#FF5416]/10 p-4 text-left">
+                <Smartphone className="mt-0.5 h-5 w-5 shrink-0 text-[#FF5416]" />
+                <div className="flex-1">
+                  <div className="flex items-center justify-between gap-2">
+                    <span className="text-sm font-semibold text-white">
+                      UPI / India
+                    </span>
+                    <span className="rounded-full border border-white/15 px-2.5 py-0.5 text-[11px] font-medium text-neutral-200">
+                      INR
+                    </span>
+                  </div>
+                  <p className="mt-1 text-xs text-neutral-400">
+                    Direct UPI payment processed via our self-hosted Indian UPI
+                    gateway (YouPI-PG).
+                  </p>
                 </div>
-                <p className="mt-1 text-xs text-neutral-400">
-                  Processed by Dodo Payments as Merchant of Record (your card or
-                  bank statement may display Dodo Payments).
-                </p>
               </div>
-            </button>
-
-            <button
-              type="button"
-              onClick={() => setMethod("youpi")}
-              className={`flex w-full items-start gap-3.5 rounded-2xl border p-4 text-left transition-all ${
-                method === "youpi"
-                  ? "border-[#FF5416] bg-[#FF5416]/10"
-                  : "border-white/10 bg-[#0B0B0B] hover:border-white/25"
-              }`}
-            >
-              <Smartphone className="mt-0.5 h-5 w-5 shrink-0 text-[#FF5416]" />
-              <div className="flex-1">
-                <div className="flex items-center justify-between gap-2">
-                  <span className="text-sm font-semibold text-white">
-                    UPI / India
-                  </span>
-                  <span className="rounded-full border border-white/15 px-2.5 py-0.5 text-[11px] font-medium text-neutral-200">
-                    INR
-                  </span>
+            ) : (
+              <div className="flex w-full items-start gap-3.5 rounded-2xl border border-[#FF5416] bg-[#FF5416]/10 p-4 text-left">
+                <Globe2 className="mt-0.5 h-5 w-5 shrink-0 text-[#FF5416]" />
+                <div className="flex-1">
+                  <div className="flex items-center justify-between gap-2">
+                    <span className="text-sm font-semibold text-white">
+                      Card, Apple Pay, Google Pay, PayPal (International)
+                    </span>
+                    <span className="rounded-full border border-white/15 px-2.5 py-0.5 text-[11px] font-medium text-neutral-200">
+                      USD
+                    </span>
+                  </div>
+                  <p className="mt-1 text-xs text-neutral-400">
+                    Processed by Dodo Payments as Merchant of Record (your card
+                    or bank statement may display Dodo Payments).
+                  </p>
                 </div>
-                <p className="mt-1 text-xs text-neutral-400">
-                  Direct UPI payment processed via our self-hosted Indian UPI
-                  gateway (YouPI-PG).
-                </p>
               </div>
-            </button>
+            )}
           </div>
         </div>
 
@@ -223,8 +211,8 @@ export function CheckoutClient({
             Where Should We Activate Access?
           </h2>
           <p className="mt-1 text-xs text-neutral-400">
-            We bind your membership and order receipt to this email for
-            passwordless sign-in.
+            We bind your membership and order receipt to this email. Register or
+            sign in with this same email to download.
           </p>
 
           <input

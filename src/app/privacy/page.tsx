@@ -13,9 +13,9 @@ export default function PrivacyPage() {
         </h2>
         <p>
           We collect only the information needed to deliver your digital
-          membership: your email address (for passwordless login, receipts, and
-          optional sample-pack or wallpaper emails), order identifiers from our
-          payment processors, and security/rate-limit logs for downloads.
+          membership: your email address (for account sign-in and purchase
+          receipts), order identifiers from our payment processors, and
+          security/rate-limit logs for downloads.
         </p>
       </section>
 

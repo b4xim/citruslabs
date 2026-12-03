@@ -5,6 +5,7 @@ import { canAccessWallpaperTier } from "@/lib/auth/entitlements";
 import { getCurrentUser, verifySameOriginCsrf } from "@/lib/auth/session";
 import { prisma } from "@/lib/db";
 import { getClientIp } from "@/lib/rate-limit";
+import { maintenanceJsonResponseIfActive } from "@/lib/settings";
 import { getStorageDriver } from "@/lib/storage";
 
 const DownloadRequestSchema = z.object({
@@ -12,6 +13,9 @@ const DownloadRequestSchema = z.object({
 });
 
 export async function POST(req: NextRequest) {
+  const maint = await maintenanceJsonResponseIfActive();
+  if (maint) return maint;
+
   if (!verifySameOriginCsrf(req)) {
     return NextResponse.json({ error: "Invalid origin" }, { status: 403 });
   }

@@ -2,81 +2,124 @@
 
 import { useState } from "react";
 import Link from "next/link";
-import { ArrowRight, CheckCircle2 } from "lucide-react";
+import { ArrowRight } from "lucide-react";
+import { GoogleMark } from "@/components/LoginForm";
+import { PillButton } from "@/components/PillButton";
 import { getStoredFirstTouchAttribution } from "@/lib/analytics/client";
 
-export function SamplePackForm() {
+export function SamplePackForm({
+  isSignedIn = false,
+}: {
+  isSignedIn?: boolean;
+}) {
   const [email, setEmail] = useState("");
-  const [status, setStatus] = useState<"idle" | "loading" | "success" | "error">("idle");
-  const [message, setMessage] = useState("");
+  const [password, setPassword] = useState("");
+  const [loading, setLoading] = useState(false);
+  const [error, setError] = useState("");
+
+  if (isSignedIn) {
+    return (
+      <div className="mt-6">
+        <PillButton href="/gallery?tier=FREE" variant="orange">
+          Download 6 Free Samples
+        </PillButton>
+      </div>
+    );
+  }
 
   async function handleSubmit(e: React.FormEvent) {
     e.preventDefault();
-    setStatus("loading");
-    setMessage("");
+    setLoading(true);
+    setError("");
 
     try {
       const { anonSessionId, attribution } = getStoredFirstTouchAttribution();
-      const res = await fetch("/api/sample-pack", {
+      const res = await fetch("/api/auth/register", {
         method: "POST",
         headers: { "Content-Type": "application/json" },
-        body: JSON.stringify({ email, anonSessionId, attribution }),
+        body: JSON.stringify({
+          email,
+          password,
+          next: "/gallery?tier=FREE",
+          anonSessionId,
+          attribution,
+        }),
       });
       const data = await res.json();
       if (!res.ok) {
-        setStatus("error");
-        setMessage(data.error ?? "Something went wrong.");
+        setError(data.error ?? "Could not create account.");
+        setLoading(false);
         return;
       }
-      setStatus("success");
-      setMessage(data.message);
-      setEmail("");
+      window.location.href = data.redirectTo ?? "/gallery?tier=FREE";
     } catch {
-      setStatus("error");
-      setMessage("Network error. Please try again.");
+      setError("Network error. Please try again.");
+      setLoading(false);
     }
   }
 
   return (
-    <div className="mt-6">
-      <form onSubmit={handleSubmit} className="flex flex-col gap-3 sm:flex-row">
-        <input
-          type="email"
-          required
-          value={email}
-          onChange={(e) => setEmail(e.target.value)}
-          placeholder="you@domain.com"
-          aria-label="Email address for free sample pack"
-          className="h-12 flex-1 rounded-full border border-white/15 bg-[#0B0B0B] px-5 text-sm text-white placeholder:text-neutral-500 focus:border-[#FF5416] focus:outline-none"
-        />
-        <button
-          type="submit"
-          disabled={status === "loading"}
-          className="group inline-flex h-12 items-center justify-between gap-3 rounded-full bg-[#FF5416] pl-5 pr-2 text-sm font-medium text-white transition-colors hover:bg-[#FF672F] disabled:opacity-60"
-        >
-          <span>{status === "loading" ? "Sending..." : "Unlock 6 Free"}</span>
-          <span className="flex h-8 w-8 items-center justify-center rounded-full bg-white text-[#FF5416] transition-transform group-hover:translate-x-0.5">
-            <ArrowRight className="h-4 w-4" />
-          </span>
-        </button>
+    <div className="mt-6 space-y-3">
+      <form onSubmit={handleSubmit} className="space-y-3">
+        <div className="grid gap-3 sm:grid-cols-2">
+          <input
+            type="email"
+            required
+            autoComplete="email"
+            value={email}
+            onChange={(e) => setEmail(e.target.value)}
+            placeholder="you@domain.com"
+            aria-label="Email address for free registration"
+            className="h-12 rounded-full border border-white/15 bg-[#0B0B0B] px-5 text-sm text-white placeholder:text-neutral-500 focus:border-[#FF5416] focus:outline-none"
+          />
+          <input
+            type="password"
+            required
+            minLength={8}
+            autoComplete="new-password"
+            value={password}
+            onChange={(e) => setPassword(e.target.value)}
+            placeholder="Password (8+ chars)"
+            aria-label="Password for free registration"
+            className="h-12 rounded-full border border-white/15 bg-[#0B0B0B] px-5 text-sm text-white placeholder:text-neutral-500 focus:border-[#FF5416] focus:outline-none"
+          />
+        </div>
+
+        <div className="flex flex-col gap-3 sm:flex-row">
+          <button
+            type="submit"
+            disabled={loading}
+            className="group inline-flex h-12 flex-1 items-center justify-between gap-3 rounded-full bg-[#FF5416] pl-5 pr-2 text-sm font-medium text-white transition-colors hover:bg-[#FF672F] disabled:opacity-60"
+          >
+            <span>
+              {loading ? "Creating Account..." : "Register Free & Download"}
+            </span>
+            <span className="flex h-8 w-8 items-center justify-center rounded-full bg-white text-[#FF5416] transition-transform group-hover:translate-x-0.5">
+              <ArrowRight className="h-4 w-4" />
+            </span>
+          </button>
+
+          <a
+            href="/api/auth/google?next=%2Fgallery%3Ftier%3DFREE"
+            className="inline-flex h-12 items-center justify-center gap-2.5 rounded-full border border-white/15 bg-[#0B0B0B] px-5 text-sm font-medium text-white transition-colors hover:border-white/30 hover:bg-[#1B1B1B]"
+          >
+            <GoogleMark />
+            <span>Google</span>
+          </a>
+        </div>
       </form>
 
-      {status === "success" && (
-        <div className="mt-3 flex flex-wrap items-center gap-2 text-sm text-emerald-400">
-          <CheckCircle2 className="h-4 w-4 shrink-0" />
-          <span>{message}</span>
-          <Link
-            href="/gallery?tier=FREE"
-            className="font-medium text-white underline decoration-[#FF5416] underline-offset-4 hover:text-[#FF7038]"
-          >
-            View Free Sample Set →
-          </Link>
-        </div>
-      )}
+      <p className="text-xs text-neutral-500">
+        Already registered?{" "}
+        <Link
+          href="/login?next=/gallery?tier=FREE"
+          className="text-neutral-300 underline underline-offset-4 hover:text-white"
+        >
+          Sign in
+        </Link>
+      </p>
 
-      {status === "error" && (
-        <p className="mt-3 text-sm text-red-400">{message}</p>
-      )}
+      {error && <p className="text-sm text-red-400">{error}</p>}
     </div>
   );
 }

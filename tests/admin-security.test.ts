@@ -96,6 +96,24 @@ describe("Admin host & secret path 404 gating", () => {
         adminPathPrefix: "ops-9f2a",
       })
     ).toEqual({ action: "admin_robots" });
+
+    expect(
+      evaluateAdminGate({
+        host: "admin.citruslabs.com",
+        pathname: "/brand/logo-lockup.png",
+        adminHost: "admin.citruslabs.com",
+        adminPathPrefix: "ops-9f2a",
+      })
+    ).toEqual({ action: "allow_admin_asset" });
+
+    expect(
+      evaluateAdminGate({
+        host: "admin.citruslabs.com",
+        pathname: "/api/media/thumbnails/test-thumb.webp",
+        adminHost: "admin.citruslabs.com",
+        adminPathPrefix: "ops-9f2a",
+      })
+    ).toEqual({ action: "allow_admin_asset" });
   });
 });
 

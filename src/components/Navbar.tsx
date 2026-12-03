@@ -14,7 +14,7 @@ export async function Navbar({ embedded = false }: NavbarProps) {
       className={
         embedded
           ? "flex items-center justify-between gap-4"
-          : "mx-auto flex max-w-6xl items-center justify-between gap-4 px-6 py-6 lg:max-w-[1440px] lg:px-10 2xl:max-w-[1640px]"
+          : "mx-auto flex max-w-6xl items-center justify-between gap-4 px-6 py-6 lg:max-w-[1800px] lg:px-12 xl:px-16"
       }
     >
       <Link

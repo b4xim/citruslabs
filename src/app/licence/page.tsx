@@ -41,11 +41,11 @@ export default function LicencePage() {
 
       <section className="space-y-2">
         <h2 className="text-base font-semibold text-white">
-          3. AI-Generated Art Disclosure
+          3. Digital Edition &amp; Display Mastering
         </h2>
         <p>
-          All artworks in CitrusLabs are AI-generated in a tactile oil-painting
-          style and curated/post-processed for multi-device display resolutions.
+          All artworks in CitrusLabs are digital editions crafted in a tactile
+          oil-painting style and mastered for multi-device display resolutions.
         </p>
       </section>
     </LegalPageShell>

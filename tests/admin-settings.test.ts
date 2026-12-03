@@ -1,0 +1,157 @@
+import { AdminRole } from "@prisma/client";
+import { NextRequest } from "next/server";
+import { describe, expect, it, vi } from "vitest";
+import { POST as maintenancePost } from "@/app/api/admin/settings/maintenance/route";
+import { POST as passwordPost } from "@/app/api/admin/settings/password/route";
+import { PATCH as userPatch } from "@/app/api/admin/settings/users/[id]/route";
+import { POST as usersPost } from "@/app/api/admin/settings/users/route";
+import {
+  hashAdminPassword,
+  verifyConfiguredAdminPassword,
+} from "@/lib/admin/auth";
+import { prisma } from "@/lib/db";
+
+vi.mock("next/headers", () => ({
+  cookies: vi.fn(async () => ({
+    get: (name: string) =>
+      name === "citruslabs_admin_session"
+        ? { value: "mock-admin-session-token" }
+        : undefined,
+  })),
+  headers: vi.fn(async () => new Headers()),
+}));
+
+describe("Admin settings passwords, RBAC, and maintenance mode", () => {
+  it("hashes and verifies per-admin scrypt passwords securely", () => {
+    const hash = hashAdminPassword("MyStrongAdminPass!9");
+    expect(hash.startsWith("scrypt:")).toBe(true);
+    expect(verifyConfiguredAdminPassword("MyStrongAdminPass!9", hash)).toBe(
+      true
+    );
+    expect(verifyConfiguredAdminPassword("WrongPass", hash)).toBe(false);
+  });
+
+  it("returns 404 on settings endpoints when called from public host or unauthenticated", async () => {
+    process.env.ADMIN_HOST = "admin.citruslabs.com";
+
+    const publicPost = (path: string, body = "{}") =>
+      new NextRequest(`https://citruslabs.com${path}`, {
+        method: "POST",
+        headers: {
+          host: "citruslabs.com",
+          "content-type": "application/json",
+        },
+        body,
+      });
+
+    expect(
+      (
+        await maintenancePost(
+          publicPost(
+            "/api/admin/settings/maintenance",
+            '{"maintenanceMode":true}'
+          )
+        )
+      ).status
+    ).toBe(404);
+    expect(
+      (
+        await passwordPost(
+          publicPost(
+            "/api/admin/settings/password",
+            '{"currentPassword":"a","newPassword":"abcdefgh"}'
+          )
+        )
+      ).status
+    ).toBe(404);
+    expect(
+      (
+        await usersPost(
+          publicPost(
+            "/api/admin/settings/users",
+            '{"email":"x@y.com","username":"xy","password":"password123"}'
+          )
+        )
+      ).status
+    ).toBe(404);
+    expect(
+      (
+        await userPatch(
+          new NextRequest("https://citruslabs.com/api/admin/settings/users/u1", {
+            method: "PATCH",
+            headers: {
+              host: "citruslabs.com",
+              "content-type": "application/json",
+            },
+            body: '{"action":"reset_totp"}',
+          }),
+          { params: Promise.resolve({ id: "u1" }) }
+        )
+      ).status
+    ).toBe(404);
+  });
+
+  it("blocks non-SUPERADMIN callers with 403 on maintenance and admin-user endpoints", async () => {
+    process.env.ADMIN_HOST = "admin.citruslabs.com";
+    const spy = vi
+      .spyOn(prisma.adminSession, "findUnique")
+      .mockResolvedValue({
+        id: "sess_1",
+        adminUserId: "adm_1",
+        sessionToken: "hashed",
+        totpVerified: true,
+        ip: "127.0.0.1",
+        expires: new Date(Date.now() + 60 * 60 * 1000),
+        createdAt: new Date(),
+        adminUser: {
+          id: "adm_1",
+          email: "ops@citruslabs.co",
+          username: "ops",
+          passwordHash: "scrypt:abc:def",
+          role: AdminRole.ADMIN,
+          isActive: true,
+          totpSecretEncrypted: null,
+          totpEnabled: true,
+          failedAttempts: 0,
+          lockedUntil: null,
+          lastLoginAt: new Date(),
+          createdAt: new Date(),
+          updatedAt: new Date(),
+        },
+      } as never);
+
+    try {
+      const adminReq = (path: string, method = "POST", body = "{}") =>
+        new NextRequest(`https://admin.citruslabs.com${path}`, {
+          method,
+          headers: {
+            host: "admin.citruslabs.com",
+            "content-type": "application/json",
+          },
+          body,
+        });
+
+      const resMaint = await maintenancePost(
+        adminReq("/api/admin/settings/maintenance", "POST", '{"maintenanceMode":true}')
+      );
+      expect(resMaint.status).toBe(403);
+
+      const resCreate = await usersPost(
+        adminReq(
+          "/api/admin/settings/users",
+          "POST",
+          '{"email":"new@citruslabs.co","username":"newadmin","password":"password123"}'
+        )
+      );
+      expect(resCreate.status).toBe(403);
+
+      const resPatch = await userPatch(
+        adminReq("/api/admin/settings/users/u2", "PATCH", '{"action":"reset_totp"}'),
+        { params: Promise.resolve({ id: "u2" }) }
+      );
+      expect(resPatch.status).toBe(403);
+    } finally {
+      spy.mockRestore();
+    }
+  });
+});

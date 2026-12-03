@@ -29,24 +29,22 @@ export default async function CheckoutPage({ searchParams }: CheckoutPageProps) 
       ? MembershipTier.STARTER
       : MembershipTier.PRO;
 
-  const initialMethod: "dodo" | "youpi" =
-    sp.method === "youpi" || sp.method === "dodo"
-      ? sp.method
-      : hint.suggestedMethod;
+  const initialMethod: "dodo" | "youpi" = hint.suggestedMethod;
 
   return (
     <main className="min-h-screen bg-[#0B0B0B] text-white">
       <Navbar />
 
-      <section className="mx-auto max-w-6xl px-6 pb-16 pt-6 lg:max-w-[1440px] lg:px-10 2xl:max-w-[1640px]">
+      <section className="mx-auto max-w-6xl px-6 pb-16 pt-6 lg:max-w-[1800px] lg:px-12 xl:px-16">
         <div className="mb-8">
           <p className="text-xs font-medium text-[#FF5A1F]">Checkout</p>
           <h1 className="mt-2 text-4xl font-semibold tracking-[-0.03em] text-white sm:text-5xl">
             Unlock CitrusLabs Membership
           </h1>
           <p className="mt-2 text-sm text-neutral-400">
-            Single one-time payment. Choose USD for international cards/wallets
-            or INR for Indian UPI.
+            {initialMethod === "youpi"
+              ? "Single one-time UPI payment in Indian Rupees (INR)."
+              : "Single one-time payment in USD via international card or digital wallet."}
           </p>
         </div>
 

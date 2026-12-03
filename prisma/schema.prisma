@@ -85,6 +85,7 @@ model User {
   id            String    @id @default(cuid())
   email         String    @unique
   name          String?
+  passwordHash  String?   @map("password_hash")
   emailVerified DateTime? @map("email_verified")
   createdAt     DateTime  @default(now()) @map("created_at")
   updatedAt     DateTime  @updatedAt @map("updated_at")
@@ -360,9 +361,18 @@ model AnalyticsEvent {
   @@map("events")
 }
 
+enum AdminRole {
+  SUPERADMIN
+  ADMIN
+}
+
 model AdminUser {
   id                  String    @id @default(cuid())
   email               String    @unique
+  username            String?   @unique
+  passwordHash        String?   @map("password_hash")
+  role                AdminRole @default(ADMIN)
+  isActive            Boolean   @default(true) @map("is_active")
   totpSecretEncrypted String?   @map("totp_secret_encrypted")
   totpEnabled         Boolean   @default(false) @map("totp_enabled")
   failedAttempts      Int       @default(0) @map("failed_attempts")
@@ -375,6 +385,16 @@ model AdminUser {
   recoveryCodes AdminRecoveryCode[]
 
   @@map("admin_users")
+}
+
+model SiteSettings {
+  id                 String   @id @default("default")
+  maintenanceMode    Boolean  @default(false) @map("maintenance_mode")
+  maintenanceMessage String   @default("CitrusLabs is undergoing scheduled maintenance. Please check back shortly.") @map("maintenance_message")
+  updatedBy          String?  @map("updated_by")
+  updatedAt          DateTime @updatedAt @map("updated_at")
+
+  @@map("site_settings")
 }
 
 model AdminRecoveryCode {

@@ -63,7 +63,7 @@ export default async function GalleryPage({ searchParams }: GalleryPageProps) {
     <main className="min-h-screen bg-[#0B0B0B] text-white">
       <Navbar />
 
-      <section className="mx-auto max-w-6xl px-6 pb-8 pt-6 lg:max-w-[1440px] lg:px-10 2xl:max-w-[1640px]">
+      <section className="mx-auto max-w-6xl px-6 pb-8 pt-6 lg:max-w-[1800px] lg:px-12 xl:px-16">
         <div className="flex flex-col justify-between gap-6 md:flex-row md:items-end">
           <div>
             <p className="text-xs font-medium text-[#FF5A1F]">
@@ -73,7 +73,7 @@ export default async function GalleryPage({ searchParams }: GalleryPageProps) {
               Watermarked Gallery
             </h1>
             <p className="mt-3 max-w-2xl text-sm leading-relaxed text-neutral-400">
-              Explore all AI-generated oil-painting works using compressed,
+              Explore all impasto oil-painting works using compressed,
               watermarked previews. Starter and Pro pieces display an upgrade
               prompt until unlocked.
             </p>

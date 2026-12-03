@@ -1,9 +1,17 @@
 import { MembershipTier, WallpaperTier } from "@prisma/client";
-import { describe, expect, it } from "vitest";
+import { NextRequest } from "next/server";
+import { describe, expect, it, vi } from "vitest";
+import { POST as downloadRequestPost } from "@/app/api/downloads/request/route";
 import {
   canAccessWallpaperTier,
   resolveHighestActiveTier,
 } from "@/lib/auth/entitlements";
+
+vi.mock("next/headers", () => ({
+  cookies: vi.fn(async () => ({
+    get: () => undefined,
+  })),
+}));
 
 describe("Entitlement resolution and tier access control", () => {
   it("resolves highest non-revoked tier cleanly (PRO > STARTER > FREE)", () => {
@@ -60,5 +68,16 @@ describe("Entitlement resolution and tier access control", () => {
     expect(
       canAccessWallpaperTier({ userTier: "PRO", requiredTier: WallpaperTier.PRO })
     ).toBe(true);
+  });
+
+  it("rejects anonymous download requests with 401 even for free sample files", async () => {
+    const req = new NextRequest("https://citruslabs.example/api/downloads/request", {
+      method: "POST",
+      headers: { "content-type": "application/json" },
+      body: JSON.stringify({ fileId: "file_free_sample" }),
+    });
+
+    const res = await downloadRequestPost(req);
+    expect(res.status).toBe(401);
   });
 });

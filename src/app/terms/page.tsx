@@ -15,7 +15,7 @@ export default function TermsPage() {
           <a href="/licence" className="text-[#FF7038] underline">
             Personal-Use Licence
           </a>
-          . All wallpapers offered on CitrusLabs are AI-generated digital artworks
+          . All wallpapers offered on CitrusLabs are digital artworks
           created in an impasto oil-painting style.
         </p>
       </section>

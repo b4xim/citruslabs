@@ -1,4 +1,6 @@
+import { NextRequest } from "next/server";
 import { describe, expect, it } from "vitest";
+import { POST as checkoutPost } from "@/app/api/checkout/route";
 import { sendEmail } from "@/lib/email";
 import { buildOrderConfirmationEmail, formatCurrencyAmount } from "@/lib/email/templates";
 import { detectRegionPaymentHint } from "@/lib/payments/region-hint";
@@ -36,6 +38,44 @@ describe("Region hint non-blocking payment method detection", () => {
       suggestedCurrency: "USD",
       source: "default",
     });
+  });
+
+  it("rejects mismatched gateway/currency in POST /api/checkout based on region", async () => {
+    const usTryingYoupi = new NextRequest("https://citruslabs.example/api/checkout", {
+      method: "POST",
+      headers: {
+        "cf-ipcountry": "US",
+        "content-type": "application/json",
+      },
+      body: JSON.stringify({
+        tier: "PRO",
+        provider: "youpi",
+        currency: "INR",
+        email: "buyer@example.com",
+        digitalWaiverAccepted: true,
+      }),
+    });
+    const resUs = await checkoutPost(usTryingYoupi);
+    expect(resUs.status).toBe(400);
+    expect((await resUs.json()).error).toMatch(/Dodo Payments/i);
+
+    const inTryingDodo = new NextRequest("https://citruslabs.example/api/checkout", {
+      method: "POST",
+      headers: {
+        "cf-ipcountry": "IN",
+        "content-type": "application/json",
+      },
+      body: JSON.stringify({
+        tier: "PRO",
+        provider: "dodo",
+        currency: "USD",
+        email: "buyer@example.com",
+        digitalWaiverAccepted: true,
+      }),
+    });
+    const resIn = await checkoutPost(inTryingDodo);
+    expect(resIn.status).toBe(400);
+    expect((await resIn.json()).error).toMatch(/YouPI-PG/i);
   });
 });
 

@@ -1,6 +1,3 @@
-"use client";
-
-import { useState } from "react";
 import { Check, Globe2, Smartphone, Sparkles } from "lucide-react";
 import { PillButton } from "@/components/PillButton";
 import { formatCurrencyAmount } from "@/lib/email/templates";
@@ -12,7 +9,7 @@ interface PricingSectionProps {
 }
 
 export function PricingSection({ prices, defaultMethod }: PricingSectionProps) {
-  const [method, setMethod] = useState<"dodo" | "youpi">(defaultMethod);
+  const method = defaultMethod;
   const currency = method === "youpi" ? "INR" : "USD";
 
   const starterFormatted = formatCurrencyAmount(
@@ -22,7 +19,7 @@ export function PricingSection({ prices, defaultMethod }: PricingSectionProps) {
   const proFormatted = formatCurrencyAmount(prices.PRO[currency], currency);
 
   return (
-    <section id="pricing" className="mx-auto max-w-6xl px-6 pt-28 sm:pt-36 lg:max-w-[1440px] lg:px-10 2xl:max-w-[1640px]">
+    <section id="pricing" className="mx-auto max-w-6xl px-6 pt-28 sm:pt-36 lg:max-w-[1800px] lg:px-12 xl:px-16">
       <div className="mx-auto max-w-2xl text-center">
         <p className="text-xs font-medium text-[#FF5A1F]">Pricing</p>
         <h2 className="mt-3 text-4xl font-semibold leading-[1.06] tracking-[-0.03em] text-white sm:text-5xl">
@@ -32,32 +29,19 @@ export function PricingSection({ prices, defaultMethod }: PricingSectionProps) {
           One-time payments. No subscriptions. Personal-use licence included.
         </p>
 
-        {/* Non-blocking Payment Method & Currency Selector */}
-        <div className="mt-7 inline-flex flex-wrap items-center justify-center gap-2 rounded-full border border-white/10 bg-[#141414] p-1.5">
-          <button
-            type="button"
-            onClick={() => setMethod("dodo")}
-            className={`inline-flex items-center gap-2 rounded-full px-4 py-2 text-xs font-medium transition-all ${
-              method === "dodo"
-                ? "bg-[#FF5416] text-white"
-                : "text-neutral-300 hover:text-white"
-            }`}
-          >
-            <Globe2 className="h-3.5 w-3.5" />
-            <span>Card, Apple Pay, Google Pay, PayPal (USD)</span>
-          </button>
-          <button
-            type="button"
-            onClick={() => setMethod("youpi")}
-            className={`inline-flex items-center gap-2 rounded-full px-4 py-2 text-xs font-medium transition-all ${
-              method === "youpi"
-                ? "bg-[#FF5416] text-white"
-                : "text-neutral-300 hover:text-white"
-            }`}
-          >
-            <Smartphone className="h-3.5 w-3.5" />
-            <span>UPI / India (INR)</span>
-          </button>
+        {/* Automatic Region Payment & Currency Badge */}
+        <div className="mt-7 inline-flex items-center gap-2 rounded-full border border-white/15 bg-[#141414] px-4 py-2 text-xs font-medium text-neutral-200">
+          {method === "youpi" ? (
+            <>
+              <Smartphone className="h-3.5 w-3.5 text-[#FF5416]" />
+              <span>India Pricing · UPI (INR ₹)</span>
+            </>
+          ) : (
+            <>
+              <Globe2 className="h-3.5 w-3.5 text-[#FF5416]" />
+              <span>International Pricing · Card, Apple Pay, Google Pay, PayPal (USD $)</span>
+            </>
+          )}
         </div>
       </div>
 
@@ -141,7 +125,7 @@ export function PricingSection({ prices, defaultMethod }: PricingSectionProps) {
 
           <div className="mt-8">
             <PillButton
-              href={`/checkout?tier=STARTER&method=${method}`}
+              href="/checkout?tier=STARTER"
               variant="dark"
               className="w-full"
             >
@@ -170,7 +154,8 @@ export function PricingSection({ prices, defaultMethod }: PricingSectionProps) {
               </span>
             </div>
             <p className="mt-2 text-xs text-white/85">
-              Full archive access, all future drops, and instant email send.
+              Full archive access, all future drops, and instant direct
+              downloads.
             </p>
 
             <ul className="mt-7 space-y-3 border-t border-white/20 pt-6 text-sm text-white">
@@ -184,7 +169,7 @@ export function PricingSection({ prices, defaultMethod }: PricingSectionProps) {
               </li>
               <li className="flex items-center gap-2.5">
                 <Check className="h-4 w-4 text-white" />
-                <span>“Email me this wallpaper” delivery</span>
+                <span>Direct private signed downloads</span>
               </li>
               <li className="flex items-center gap-2.5">
                 <Check className="h-4 w-4 text-white" />
@@ -195,7 +180,7 @@ export function PricingSection({ prices, defaultMethod }: PricingSectionProps) {
 
           <div className="mt-8">
             <PillButton
-              href={`/checkout?tier=PRO&method=${method}`}
+              href="/checkout?tier=PRO"
               variant="white"
               className="w-full"
             >

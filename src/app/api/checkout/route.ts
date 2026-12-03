@@ -9,15 +9,15 @@ import {
 import { recordAnalyticsEvent } from "@/lib/analytics/events";
 import { prisma } from "@/lib/db";
 import {
+  detectRegionPaymentHint,
   getPaymentProvider,
   getServerTierPrice,
-  PaymentProviderName,
   ProviderDisabledError,
-  SupportedCurrency,
   TierPriceNotFoundError,
   toPrismaProvider,
 } from "@/lib/payments";
 import { checkSlidingMemoryRateLimit, getClientIp } from "@/lib/rate-limit";
+import { maintenanceJsonResponseIfActive } from "@/lib/settings";
 
 const CheckoutRequestSchema = z.object({
   tier: z.nativeEnum(MembershipTier),
@@ -33,14 +33,11 @@ const CheckoutRequestSchema = z.object({
   attribution: AttributionSchema.optional(),
 });
 
-const PROVIDER_DEFAULT_CURRENCY: Record<PaymentProviderName, SupportedCurrency> = {
-  dodo: "USD",
-  youpi: "INR",
-  razorpay: "INR",
-};
-
 export async function POST(req: NextRequest) {
   try {
+    const maint = await maintenanceJsonResponseIfActive();
+    if (maint) return maint;
+
     const ip = getClientIp(req);
     const ipLimit = checkSlidingMemoryRateLimit({
       key: `checkout:ip:${ip}`,
@@ -64,7 +61,21 @@ export async function POST(req: NextRequest) {
     }
 
     const { tier, provider: providerName, email } = parsed.data;
-    const expectedCurrency = PROVIDER_DEFAULT_CURRENCY[providerName];
+    const regionHint = detectRegionPaymentHint(req.headers);
+
+    if (providerName !== regionHint.suggestedMethod) {
+      return NextResponse.json(
+        {
+          error:
+            regionHint.suggestedMethod === "youpi"
+              ? "Only UPI (INR via YouPI-PG) is available in India."
+              : "Only international checkout (USD via Dodo Payments) is available in your region.",
+        },
+        { status: 400 }
+      );
+    }
+
+    const expectedCurrency = regionHint.suggestedCurrency;
     const currency = parsed.data.currency ?? expectedCurrency;
 
     if (currency !== expectedCurrency) {

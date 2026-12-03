@@ -2,33 +2,34 @@ import { redirect } from "next/navigation";
 import { Footer } from "@/components/Footer";
 import { LoginForm } from "@/components/LoginForm";
 import { Navbar } from "@/components/Navbar";
-import { getCurrentUser } from "@/lib/auth/session";
+import { getCurrentUser, sanitizeNextRedirect } from "@/lib/auth/session";
 
 export const dynamic = "force-dynamic";
+
+const ERROR_MESSAGES: Record<string, string> = {
+  google_not_configured:
+    "Google sign-in is not configured yet (set GOOGLE_CLIENT_ID and GOOGLE_CLIENT_SECRET in .env). You can sign in or register with email below.",
+  google_denied: "Google sign-in was cancelled.",
+  google_state: "Google sign-in session expired. Please try again.",
+  google_unverified: "Your Google account email must be verified to sign in.",
+  google_failed: "Google sign-in failed. Please try again or use email.",
+};
 
 export default async function LoginPage({
   searchParams,
 }: {
-  searchParams: Promise<{ next?: string; error?: string }>;
+  searchParams: Promise<{ next?: string; error?: string; mode?: string }>;
 }) {
   const user = await getCurrentUser();
   const sp = await searchParams;
-
-  const safeNext =
-    sp.next && sp.next.startsWith("/") && !sp.next.startsWith("//")
-      ? sp.next
-      : "/vault";
+  const safeNext = sanitizeNextRedirect(sp.next, "/vault");
 
   if (user) {
     redirect(safeNext);
   }
 
-  const initialError =
-    sp.error === "expired_link"
-      ? "That sign-in link has expired or was already used. Request a fresh one below."
-      : sp.error === "invalid_link"
-      ? "Invalid sign-in link. Please enter your email to request a new link."
-      : "";
+  const initialError = sp.error ? ERROR_MESSAGES[sp.error] ?? "" : "";
+  const initialMode = sp.mode === "register" ? "register" : "login";
 
   return (
     <main className="min-h-screen bg-[#0B0B0B] text-white">
@@ -42,18 +43,23 @@ export default async function LoginPage({
             className="mb-4 h-9 w-auto"
           />
           <p className="text-xs font-medium text-[#FF5A1F]">
-            Passwordless Sign-In
+            CitrusLabs Account
           </p>
           <h1 className="mt-2 text-3xl font-semibold tracking-[-0.03em] text-white">
-            Sign in to CitrusLabs
+            Sign in or Register
           </h1>
           <p className="mt-2 text-xs leading-relaxed text-neutral-400">
-            Use the same email from checkout or your sample-pack signup. No
-            password required—we&apos;ll send a single-use login link.
+            Create a free account or sign in with Google or email. Already
+            purchased? Register or sign in with your checkout email to unlock
+            your downloads.
           </p>
 
           <div className="mt-6">
-            <LoginForm nextPath={safeNext} initialError={initialError} />
+            <LoginForm
+              nextPath={safeNext}
+              initialError={initialError}
+              initialMode={initialMode}
+            />
           </div>
         </div>
       </section>

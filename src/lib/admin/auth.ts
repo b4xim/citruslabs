@@ -1,7 +1,9 @@
 import crypto from "crypto";
+import { AdminRole } from "@prisma/client";
 import { cookies, headers } from "next/headers";
 import { notFound } from "next/navigation";
 import { NextRequest } from "next/server";
+import { hashPassword, verifyPasswordMatch } from "@/lib/auth/password";
 import { hashToken, verifySameOriginCsrf } from "@/lib/auth/session";
 import { prisma } from "@/lib/db";
 import { getClientIp } from "@/lib/rate-limit";
@@ -46,24 +48,32 @@ function timingSafeStringMatch(a: string, b: string): boolean {
   return crypto.timingSafeEqual(digestA, digestB);
 }
 
+export function hashAdminPassword(password: string): string {
+  return hashPassword(password);
+}
+
+export function isBootstrapPrimaryAdmin(
+  email: string,
+  adminUsername: string | undefined = process.env.ADMIN_USERNAME,
+  adminEmails: string | undefined = process.env.ADMIN_EMAILS
+): boolean {
+  const normalized = email.trim().toLowerCase();
+  if (!normalized) return false;
+  const allowlist = getAdminAllowlist(adminEmails);
+  const firstEmail = allowlist.values().next().value as string | undefined;
+  const configuredUsername = (adminUsername ?? "").trim().toLowerCase();
+  if (firstEmail && normalized === firstEmail) return true;
+  if (!firstEmail && configuredUsername && normalized === configuredUsername) {
+    return true;
+  }
+  return false;
+}
+
 export function verifyConfiguredAdminPassword(
   submittedPassword: string,
   configuredPassword: string | undefined = process.env.ADMIN_PASSWORD
 ): boolean {
-  if (!configuredPassword || configuredPassword.length === 0) {
-    return false;
-  }
-  if (configuredPassword.startsWith("scrypt:")) {
-    const parts = configuredPassword.split(":");
-    if (parts.length !== 3) return false;
-    const [, salt, expectedHex] = parts;
-    if (!salt || !expectedHex) return false;
-    const derived = crypto.scryptSync(submittedPassword, salt, 64);
-    const expected = Buffer.from(expectedHex, "hex");
-    if (derived.length !== expected.length) return false;
-    return crypto.timingSafeEqual(derived, expected);
-  }
-  return timingSafeStringMatch(submittedPassword, configuredPassword);
+  return verifyPasswordMatch(submittedPassword, configuredPassword);
 }
 
 export function resolveConfiguredAdminIdentity(params: {
@@ -126,25 +136,67 @@ export async function authenticateAdminWithPassword(params: {
     }
   | { ok: false; locked?: boolean; error: string }
 > {
-  const resolvedIdentity = resolveConfiguredAdminIdentity({
+  const candidate = params.userId.trim().toLowerCase();
+  if (!candidate) {
+    verifyConfiguredAdminPassword(params.password);
+    return { ok: false, error: "Invalid user ID or password." };
+  }
+
+  let dbAdmin = await prisma.adminUser.findFirst({
+    where: {
+      OR: [{ email: candidate }, { username: candidate }],
+    },
+  });
+
+  const resolvedEnvIdentity = resolveConfiguredAdminIdentity({
     userId: params.userId,
     adminUsername: process.env.ADMIN_USERNAME,
     adminEmails: process.env.ADMIN_EMAILS,
   });
 
-  if (!resolvedIdentity) {
-    // Perform password digest comparison anyway to avoid user-enumeration timing leaks
+  if (!dbAdmin && resolvedEnvIdentity) {
+    const primaryBootstrap = isBootstrapPrimaryAdmin(resolvedEnvIdentity);
+    const superAdminCount = await prisma.adminUser.count({
+      where: { role: AdminRole.SUPERADMIN },
+    });
+    const bootstrapUsername = (process.env.ADMIN_USERNAME ?? "")
+      .trim()
+      .toLowerCase();
+    const canAttachUsername =
+      primaryBootstrap &&
+      bootstrapUsername &&
+      !(await prisma.adminUser.findUnique({
+        where: { username: bootstrapUsername },
+        select: { id: true },
+      }));
+
+    dbAdmin = await prisma.adminUser.upsert({
+      where: { email: resolvedEnvIdentity },
+      update: {},
+      create: {
+        email: resolvedEnvIdentity,
+        username: canAttachUsername ? bootstrapUsername : null,
+        role:
+          primaryBootstrap || superAdminCount === 0
+            ? AdminRole.SUPERADMIN
+            : AdminRole.ADMIN,
+      },
+    });
+  }
+
+  if (!dbAdmin) {
     verifyConfiguredAdminPassword(params.password);
     return { ok: false, error: "Invalid user ID or password." };
   }
 
-  const adminUser = await prisma.adminUser.upsert({
-    where: { email: resolvedIdentity },
-    update: {},
-    create: { email: resolvedIdentity },
-  });
+  if (!dbAdmin.isActive) {
+    return {
+      ok: false,
+      error: "This administrator account has been disabled.",
+    };
+  }
 
-  if (adminUser.lockedUntil && adminUser.lockedUntil > new Date()) {
+  if (dbAdmin.lockedUntil && dbAdmin.lockedUntil > new Date()) {
     return {
       ok: false,
       locked: true,
@@ -152,11 +204,15 @@ export async function authenticateAdminWithPassword(params: {
     };
   }
 
-  if (!verifyConfiguredAdminPassword(params.password)) {
+  const passwordValid = dbAdmin.passwordHash
+    ? verifyConfiguredAdminPassword(params.password, dbAdmin.passwordHash)
+    : Boolean(resolvedEnvIdentity) && verifyConfiguredAdminPassword(params.password);
+
+  if (!passwordValid) {
     const locked = await recordFailedAttempt(
-      adminUser.id,
-      adminUser.email,
-      adminUser.failedAttempts,
+      dbAdmin.id,
+      dbAdmin.email,
+      dbAdmin.failedAttempts,
       params.ip,
       "password"
     );
@@ -169,6 +225,19 @@ export async function authenticateAdminWithPassword(params: {
     };
   }
 
+  let nextRole = dbAdmin.role;
+  if (
+    nextRole !== AdminRole.SUPERADMIN &&
+    isBootstrapPrimaryAdmin(dbAdmin.email)
+  ) {
+    const superCount = await prisma.adminUser.count({
+      where: { role: AdminRole.SUPERADMIN },
+    });
+    if (superCount === 0) {
+      nextRole = AdminRole.SUPERADMIN;
+    }
+  }
+
   const sessionToken = crypto.randomBytes(32).toString("hex");
   const expiresAt = new Date(
     Date.now() + ADMIN_SESSION_TTL_HOURS * 60 * 60 * 1000
@@ -176,12 +245,16 @@ export async function authenticateAdminWithPassword(params: {
 
   await prisma.$transaction([
     prisma.adminUser.update({
-      where: { id: adminUser.id },
-      data: { failedAttempts: 0, lockedUntil: null },
+      where: { id: dbAdmin.id },
+      data: {
+        failedAttempts: 0,
+        lockedUntil: null,
+        ...(nextRole !== dbAdmin.role ? { role: nextRole } : {}),
+      },
     }),
     prisma.adminSession.create({
       data: {
-        adminUserId: adminUser.id,
+        adminUserId: dbAdmin.id,
         sessionToken: hashToken(sessionToken),
         totpVerified: false,
         ip: params.ip,
@@ -194,8 +267,8 @@ export async function authenticateAdminWithPassword(params: {
     ok: true,
     sessionToken,
     expiresAt,
-    adminUserId: adminUser.id,
-    totpEnabled: adminUser.totpEnabled,
+    adminUserId: dbAdmin.id,
+    totpEnabled: dbAdmin.totpEnabled,
   };
 }
 
@@ -203,6 +276,8 @@ export interface VerifiedAdminContext {
   sessionId: string;
   adminUserId: string;
   email: string;
+  username: string | null;
+  role: AdminRole;
   totpEnabled: boolean;
   totpVerified: boolean;
 }
@@ -222,14 +297,38 @@ export async function getCurrentAdminSession(): Promise<VerifiedAdminContext | n
       return null;
     }
 
-    if (!isAdminSessionIdentityAllowed(session.adminUser.email)) {
+    if (!session.adminUser.isActive) {
       return null;
+    }
+
+    const dbManaged = Boolean(session.adminUser.passwordHash);
+    if (!dbManaged && !isAdminSessionIdentityAllowed(session.adminUser.email)) {
+      return null;
+    }
+
+    let role = session.adminUser.role;
+    if (
+      role !== AdminRole.SUPERADMIN &&
+      isBootstrapPrimaryAdmin(session.adminUser.email)
+    ) {
+      const superCount = await prisma.adminUser.count({
+        where: { role: AdminRole.SUPERADMIN },
+      });
+      if (superCount === 0) {
+        await prisma.adminUser.update({
+          where: { id: session.adminUser.id },
+          data: { role: AdminRole.SUPERADMIN },
+        });
+        role = AdminRole.SUPERADMIN;
+      }
     }
 
     return {
       sessionId: session.id,
       adminUserId: session.adminUser.id,
       email: session.adminUser.email,
+      username: session.adminUser.username,
+      role,
       totpEnabled: session.adminUser.totpEnabled,
       totpVerified: session.totpVerified,
     };
@@ -281,6 +380,20 @@ export async function requireVerifiedAdminApi(
   }
 
   return session;
+}
+
+export async function requireSuperAdminApi(req: NextRequest): Promise<
+  | { ok: true; admin: VerifiedAdminContext }
+  | { ok: false; status: 403 | 404 }
+> {
+  const admin = await requireVerifiedAdminApi(req);
+  if (!admin) {
+    return { ok: false, status: 404 };
+  }
+  if (admin.role !== AdminRole.SUPERADMIN) {
+    return { ok: false, status: 403 };
+  }
+  return { ok: true, admin };
 }
 
 export async function verifyOrEnrollAdminTotp(params: {
