@@ -47,10 +47,7 @@ export default function TermsPage() {
           delivery acknowledgement at checkout, you consent to immediate access
           upon payment confirmation and acknowledge that statutory withdrawal
           rights (including the 14-day EU cooling-off period) cease once digital
-          delivery begins.{" "}
-          <span className="text-neutral-500">
-            (Template clause — review with legal counsel.)
-          </span>
+          delivery begins.
         </p>
       </section>
 

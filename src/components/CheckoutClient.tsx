@@ -235,10 +235,7 @@ export function CheckoutClient({
             <span>
               I request immediate access to digital wallpaper downloads upon
               verified payment and acknowledge that once digital delivery begins,
-              I waive the 14-day EU statutory right of withdrawal.{" "}
-              <span className="text-neutral-500">
-                (Template wording — subject to legal review.)
-              </span>
+              I waive the 14-day EU statutory right of withdrawal.
             </span>
           </label>
         </div>

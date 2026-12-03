@@ -25,8 +25,7 @@ export function LegalPageShell({
           {title}
         </h1>
         <p className="mt-3 text-xs text-neutral-500">
-          Last updated: {lastUpdated} · Template copy (review with legal counsel
-          before commercial launch)
+          Last updated: {lastUpdated}
         </p>
 
         <div className="mt-8 space-y-6 rounded-[26px] border border-white/[0.08] bg-[#141414] p-7 text-sm leading-relaxed text-neutral-300 sm:p-9">

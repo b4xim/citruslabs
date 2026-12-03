@@ -32,11 +32,15 @@ export default function PrivacyPage() {
 
       <section className="space-y-2">
         <h2 className="text-base font-semibold text-white">
-          3. Cookies &amp; Sessions
+          3. Authentication, Google Sign-In &amp; Cookies
         </h2>
         <p>
           We use strictly necessary HTTP-only cookies for member authentication
-          and checkout continuity. We do not embed third-party ad trackers.
+          and checkout continuity. If you choose to sign in with Google, we
+          request only your verified email address and profile name to link or
+          create your CitrusLabs account. Optional first-party attribution
+          tracking is stored only with your explicit cookie consent, and we do not
+          embed third-party advertising trackers.
         </p>
       </section>
 

@@ -1,7 +1,7 @@
 import { LegalPageShell } from "@/components/LegalPageShell";
 
 export default function ContactPage() {
-  const supportEmail = process.env.SUPPORT_EMAIL ?? "support@citruslabs.example";
+  const supportEmail = process.env.SUPPORT_EMAIL ?? "support@citruslabs.co";
 
   return (
     <LegalPageShell

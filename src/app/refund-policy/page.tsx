@@ -53,10 +53,7 @@ export default function RefundPolicyPage() {
         <p>
           Before completing checkout, customers confirm immediate digital
           delivery and acknowledge waiving the 14-day EU right of withdrawal
-          once access begins.{" "}
-          <span className="text-neutral-500">
-            (Editable template copy — review with legal counsel.)
-          </span>
+          once access begins.
         </p>
       </section>
     </LegalPageShell>
