@@ -45,3 +45,5 @@ Thumbs.db
 # Prisma generated client if custom output
 *.tsbuildinfo
 next-env.d.ts
+
+PRODUCTION_SETUP.md
