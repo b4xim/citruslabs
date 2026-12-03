@@ -6,6 +6,7 @@ import { EffectiveUserTier, resolveHighestActiveTier } from "./entitlements";
 import { hashPassword, verifyPasswordMatch } from "./password";
 
 export const SESSION_COOKIE_NAME = "citruslabs_session";
+export const GOOGLE_OAUTH_COOKIE_NAME = "citruslabs_google_oauth";
 const SESSION_TTL_DAYS = 30;
 
 export interface AuthenticatedUser {

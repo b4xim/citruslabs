@@ -1,10 +1,11 @@
 import { NextRequest } from "next/server";
 import { afterEach, describe, expect, it, vi } from "vitest";
 import { GET as googleCallbackGet } from "@/app/api/auth/google/callback/route";
-import { GET as googleAuthGet, GOOGLE_OAUTH_COOKIE_NAME } from "@/app/api/auth/google/route";
+import { GET as googleAuthGet } from "@/app/api/auth/google/route";
 import { hashPassword } from "@/lib/auth/password";
 import {
   authenticateUserWithPassword,
+  GOOGLE_OAUTH_COOKIE_NAME,
   registerUserWithEmail,
   sanitizeNextRedirect,
 } from "@/lib/auth/session";

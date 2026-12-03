@@ -1,8 +1,9 @@
 import crypto from "crypto";
 import { NextRequest, NextResponse } from "next/server";
-import { sanitizeNextRedirect } from "@/lib/auth/session";
-
-export const GOOGLE_OAUTH_COOKIE_NAME = "citruslabs_google_oauth";
+import {
+  GOOGLE_OAUTH_COOKIE_NAME,
+  sanitizeNextRedirect,
+} from "@/lib/auth/session";
 
 export async function GET(req: NextRequest) {
   const clientId = process.env.GOOGLE_CLIENT_ID?.trim();

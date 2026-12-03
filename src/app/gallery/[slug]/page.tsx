@@ -143,9 +143,7 @@ export default async function WallpaperDetailPage({
                     className="h-3 w-3 rounded-full border border-white/25"
                     style={{ backgroundColor: wallpaper.dominantHex }}
                   />
-                  <span>
-                    {colorMeta.label} ({wallpaper.dominantHex})
-                  </span>
+                  <span>{colorMeta.label}</span>
                 </div>
                 <div className="inline-flex items-center gap-1.5 rounded-full border border-white/10 bg-[#0B0B0B] px-3 py-1.5">
                   <Palette className="h-3.5 w-3.5 text-[#FF5416]" />

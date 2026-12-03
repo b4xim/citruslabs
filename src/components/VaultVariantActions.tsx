@@ -51,9 +51,9 @@ export function VaultVariantActions({ variants }: { variants: VariantItem[] }) {
 
       setFeedback({
         type: "ok",
-        text: `Signed link generated (expires in ${Math.round(
-          (data.expiresInSeconds ?? 300) / 60
-        )} min).`,
+        text: data.filename
+          ? `Download started: ${data.filename}`
+          : "Download started.",
       });
       trackClientEvent({
         eventType: "download",

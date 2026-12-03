@@ -3,9 +3,9 @@ import { NextRequest, NextResponse } from "next/server";
 import {
   attachUserSessionCookie,
   findOrCreateGoogleUser,
+  GOOGLE_OAUTH_COOKIE_NAME,
   sanitizeNextRedirect,
 } from "@/lib/auth/session";
-import { GOOGLE_OAUTH_COOKIE_NAME } from "../route";
 
 function redirectWithError(req: NextRequest, error: string, nextPath = "/vault") {
   const url = new URL("/login", req.url);
