@@ -1,0 +1,198 @@
+import Link from "next/link";
+import { AdminShell } from "@/components/admin/AdminShell";
+import { requireVerifiedAdminPage } from "@/lib/admin/auth";
+import { getAdminApiBasePath, getAdminUiBasePath } from "@/lib/admin/gate";
+import { computeSuspiciousFlags } from "@/lib/admin/suspicious";
+import { resolveHighestActiveTier } from "@/lib/auth/entitlements";
+import { prisma } from "@/lib/db";
+
+export const dynamic = "force-dynamic";
+
+const PAGE_SIZE = 25;
+
+export default async function AdminUsersPage({
+  searchParams,
+}: {
+  searchParams: Promise<{ q?: string; page?: string }>;
+}) {
+  const admin = await requireVerifiedAdminPage();
+  const uiBase = getAdminUiBasePath();
+  const apiBase = getAdminApiBasePath();
+  const sp = await searchParams;
+  const q = sp.q?.trim() ?? "";
+  const page = Math.max(1, Number(sp.page ?? 1) || 1);
+
+  const dayAgo = new Date(Date.now() - 24 * 60 * 60 * 1000);
+
+  const where = q
+    ? { email: { contains: q, mode: "insensitive" as const } }
+    : {};
+
+  const [totalUsers, users] = await Promise.all([
+    prisma.user.count({ where }),
+    prisma.user.findMany({
+      where,
+      orderBy: { createdAt: "desc" },
+      skip: (page - 1) * PAGE_SIZE,
+      take: PAGE_SIZE,
+      include: {
+        entitlements: {
+          select: { tier: true, revokedAt: true, flaggedForReview: true },
+        },
+        orders: {
+          select: { status: true },
+        },
+        _count: {
+          select: { downloads: true, orders: true },
+        },
+      },
+    }),
+  ]);
+
+  const userIds = users.map((u) => u.id);
+  const recentActivity =
+    userIds.length > 0
+      ? await prisma.$queryRaw<
+          Array<{ user_id: string; downloads_24h: number; ips_24h: number }>
+        >`
+          SELECT
+            "user_id",
+            COUNT(*)::int AS downloads_24h,
+            COUNT(DISTINCT "ip")::int AS ips_24h
+          FROM "downloads"
+          WHERE "timestamp" >= ${dayAgo}
+            AND "user_id" = ANY(${userIds}::text[])
+          GROUP BY "user_id"
+        `
+      : [];
+
+  const activityMap = new Map(recentActivity.map((r) => [r.user_id, r]));
+  const totalPages = Math.max(1, Math.ceil(totalUsers / PAGE_SIZE));
+
+  return (
+    <AdminShell
+      adminEmail={admin.email}
+      uiBasePath={uiBase}
+      apiBasePath={apiBase}
+      activeTab="users"
+      title="Users & Suspicious Activity"
+      subtitle="Search members by email, inspect active tier, orders, download totals, and abuse heuristics."
+    >
+      <form
+        method="GET"
+        className="flex flex-wrap gap-3 rounded-2xl border border-white/[0.08] bg-[#141414] p-4"
+      >
+        <input
+          type="search"
+          name="q"
+          defaultValue={q}
+          placeholder="Search user by email..."
+          className="h-10 flex-1 rounded-xl border border-white/10 bg-[#0B0B0B] px-3 text-xs text-white"
+        />
+        <button
+          type="submit"
+          className="h-10 rounded-xl bg-[#FF5416] px-5 text-xs font-semibold text-white hover:bg-[#FF672F]"
+        >
+          Search
+        </button>
+      </form>
+
+      <div className="rounded-2xl border border-white/[0.08] bg-[#141414] p-6">
+        <div className="overflow-x-auto">
+          <table className="w-full text-left text-xs">
+            <thead className="border-b border-white/10 text-neutral-400">
+              <tr>
+                <th className="py-2.5 pr-4">Email</th>
+                <th className="py-2.5 pr-4">Tier</th>
+                <th className="py-2.5 pr-4 text-right">Orders</th>
+                <th className="py-2.5 pr-4 text-right">Downloads (24h / Total)</th>
+                <th className="py-2.5 pr-4">Flags</th>
+                <th className="py-2.5">Inspect</th>
+              </tr>
+            </thead>
+            <tbody className="divide-y divide-white/[0.06]">
+              {users.map((u) => {
+                const tier = resolveHighestActiveTier(u.entitlements);
+                const act = activityMap.get(u.id);
+                const flags = computeSuspiciousFlags({
+                  downloads24h: act?.downloads_24h ?? 0,
+                  distinctIps24h: act?.ips_24h ?? 0,
+                  hasFlaggedEntitlement: u.entitlements.some(
+                    (e) => e.flaggedForReview
+                  ),
+                  hasDispute: u.orders.some((o) => o.status === "DISPUTED"),
+                });
+
+                return (
+                  <tr key={u.id} className="text-neutral-200">
+                    <td className="py-2.5 pr-4 font-medium">{u.email}</td>
+                    <td className="py-2.5 pr-4">{tier}</td>
+                    <td className="py-2.5 pr-4 text-right">{u._count.orders}</td>
+                    <td className="py-2.5 pr-4 text-right">
+                      {act?.downloads_24h ?? 0} / {u._count.downloads}
+                    </td>
+                    <td className="py-2.5 pr-4">
+                      {flags.length > 0 ? (
+                        <div className="flex flex-wrap gap-1">
+                          {flags.map((f) => (
+                            <span
+                              key={f}
+                              className="rounded-full border border-red-500/35 bg-red-500/15 px-2 py-0.5 text-[10px] text-red-300"
+                            >
+                              {f}
+                            </span>
+                          ))}
+                        </div>
+                      ) : (
+                        <span className="text-neutral-500">Clean</span>
+                      )}
+                    </td>
+                    <td className="py-2.5">
+                      <Link
+                        href={`${uiBase}/users/${u.id}`}
+                        className="font-medium text-[#FF7038] hover:underline"
+                      >
+                        Details →
+                      </Link>
+                    </td>
+                  </tr>
+                );
+              })}
+              {users.length === 0 && (
+                <tr>
+                  <td colSpan={6} className="py-6 text-center text-neutral-500">
+                    No matching users.
+                  </td>
+                </tr>
+              )}
+            </tbody>
+          </table>
+        </div>
+
+        <div className="mt-4 flex items-center justify-between text-xs text-neutral-400">
+          <span>
+            Page {page} of {totalPages} ({totalUsers} users)
+          </span>
+          <div className="flex gap-2">
+            {page > 1 && (
+              <Link
+                href={`${uiBase}/users?q=${encodeURIComponent(q)}&page=${page - 1}`}
+                className="rounded-full border border-white/10 px-3 py-1 hover:text-white"
+              >
+                Previous
+              </Link>
+            )}
+            {page < totalPages && (
+              <Link
+                href={`${uiBase}/users?q=${encodeURIComponent(q)}&page=${page + 1}`}
+                className="rounded-full border border-white/10 px-3 py-1 hover:text-white"
+              >
+                Next
+              </Link>
+            )}
+          </div>
+        </div>
+      </div>
+    </AdminShell>
+  );
+}

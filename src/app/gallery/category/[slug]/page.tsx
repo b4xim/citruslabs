@@ -53,7 +53,7 @@ export default async function CategoryLandingPage({
     <main className="min-h-screen bg-[#0B0B0B] text-white">
       <Navbar />
 
-      <section className="mx-auto max-w-6xl px-6 pb-14 pt-4">
+      <section className="mx-auto max-w-6xl px-6 pb-14 pt-4 lg:max-w-[1440px] lg:px-10 2xl:max-w-[1640px]">
         <Link
           href="/gallery"
           className="inline-flex items-center gap-2 text-xs font-medium text-neutral-400 hover:text-white"
@@ -80,7 +80,7 @@ export default async function CategoryLandingPage({
           </PillButton>
         </div>
 
-        <div className="mt-10 grid gap-5 sm:grid-cols-2 lg:grid-cols-3">
+        <div className="mt-10 grid gap-5 sm:grid-cols-2 lg:grid-cols-3 xl:grid-cols-4">
           {wallpapers.map((wp) => (
             <WallpaperCard key={wp.id} wallpaper={wp} />
           ))}

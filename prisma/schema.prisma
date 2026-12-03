@@ -438,3 +438,16 @@ model RateLimitHit {
   @@index([scope, createdAt])
   @@map("rate_limit_hits")
 }
+
+model EmailLog {
+  id        String   @id @default(cuid())
+  toEmail   String   @map("to_email")
+  subject   String
+  provider  String
+  status    String
+  error     String?
+  createdAt DateTime @default(now()) @map("created_at")
+
+  @@index([status, createdAt])
+  @@map("email_logs")
+}

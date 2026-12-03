@@ -1,21 +1,11 @@
 import "dotenv/config";
-import crypto from "crypto";
 import fs from "fs/promises";
 import path from "path";
 import { parseArgs } from "util";
 import { PrismaClient } from "@prisma/client";
-import { extractDominantColor } from "../src/lib/pipeline/color";
-import { parseMetadataCsv, slugify } from "../src/lib/pipeline/csv";
-import {
-  DEVICE_VARIANT_SPECS,
-  generateDeviceVariant,
-  inferSourceOrientation,
-  OutputFormat,
-} from "../src/lib/pipeline/variants";
-import {
-  createWatermarkedPreview,
-  createWatermarkedThumbnail,
-} from "../src/lib/pipeline/watermark";
+import { parseMetadataCsv } from "../src/lib/pipeline/csv";
+import { ingestWallpaperAsset } from "../src/lib/pipeline/ingest";
+import { OutputFormat } from "../src/lib/pipeline/variants";
 import { createStorageDriverFromEnv } from "../src/lib/storage";
 
 const prisma = new PrismaClient();
@@ -63,210 +53,41 @@ async function main() {
     }
 
     const sourceBuffer = await fs.readFile(filePath);
-    const sourceChecksum = crypto
-      .createHash("sha256")
-      .update(sourceBuffer)
-      .digest("hex");
-
-    const wpSlug = slugify(row.title);
-    const catSlug = slugify(row.category);
     const tagNames = row.tags
       .split(/[;|,]/)
       .map((t) => t.trim())
       .filter(Boolean);
 
-    const existing = dryRun
-      ? null
-      : await prisma.wallpaper.findUnique({
-          where: { slug: wpSlug },
-          include: { files: true },
-        });
-
-    const category = dryRun
-      ? null
-      : await prisma.category.upsert({
-          where: { slug: catSlug },
-          update: { name: row.category },
-          create: { name: row.category, slug: catSlug },
-        });
-
-    const tagIds: string[] = [];
-    if (!dryRun) {
-      for (const tagName of tagNames) {
-        const tagSlug = slugify(tagName);
-        if (!tagSlug) continue;
-        const tag = await prisma.tag.upsert({
-          where: { slug: tagSlug },
-          update: { name: tagName },
-          create: { name: tagName, slug: tagSlug },
-        });
-        tagIds.push(tag.id);
-      }
-    }
-
-    const hasAllVariants =
-      existing && existing.files.length >= DEVICE_VARIANT_SPECS.length;
-
-    if (
-      !force &&
-      existing &&
-      existing.sourceChecksum === sourceChecksum &&
-      hasAllVariants
-    ) {
-      if (!dryRun && category) {
-        await prisma.$transaction(async (tx) => {
-          await tx.wallpaper.update({
-            where: { id: existing.id },
-            data: {
-              title: row.title,
-              description: row.description || existing.description,
-              categoryId: category.id,
-              tierRequired: row.tier_required,
-              published: true,
-            },
-          });
-          await tx.wallpaperTag.deleteMany({
-            where: { wallpaperId: existing.id },
-          });
-          if (tagIds.length > 0) {
-            await tx.wallpaperTag.createMany({
-              data: tagIds.map((tagId) => ({
-                wallpaperId: existing.id,
-                tagId,
-              })),
-              skipDuplicates: true,
-            });
-          }
-        });
-      }
-      skippedUnchanged += 1;
-      console.log(`  [unchanged] ${row.title} (${wpSlug}) — metadata synced`);
-      continue;
-    }
-
-    const [dominant, orientation, previewBuffer, thumbBuffer] =
-      await Promise.all([
-        extractDominantColor(sourceBuffer),
-        row.orientation
-          ? Promise.resolve(row.orientation)
-          : inferSourceOrientation(sourceBuffer),
-        createWatermarkedPreview(sourceBuffer),
-        createWatermarkedThumbnail(sourceBuffer),
-      ]);
-
-    const previewKey = `previews/${wpSlug}-preview.webp`;
-    const thumbnailKey = `thumbnails/${wpSlug}-thumb.webp`;
-
-    const variants = await Promise.all(
-      DEVICE_VARIANT_SPECS.map((spec) =>
-        generateDeviceVariant(sourceBuffer, spec, format)
-      )
-    );
-
-    if (dryRun) {
-      console.log(
-        `  [dry-run] ${row.title} -> color=${dominant.hex} (${dominant.colorFamily}), orientation=${orientation}, variants=${variants.length}`
-      );
-      processed += 1;
-      continue;
-    }
-
-    await Promise.all([
-      storage.putObject({
-        visibility: "public",
-        key: previewKey,
-        body: previewBuffer,
-        contentType: "image/webp",
-      }),
-      storage.putObject({
-        visibility: "public",
-        key: thumbnailKey,
-        body: thumbBuffer,
-        contentType: "image/webp",
-      }),
-      ...variants.map((v) =>
-        storage.putObject({
-          visibility: "private",
-          key: `wallpapers/${wpSlug}/${v.deviceType.toLowerCase()}.${v.format}`,
-          body: v.body,
-          contentType: v.contentType,
-        })
-      ),
-    ]);
-
-    await prisma.$transaction(async (tx) => {
-      const wp = await tx.wallpaper.upsert({
-        where: { slug: wpSlug },
-        update: {
-          title: row.title,
-          description: row.description || null,
-          categoryId: category!.id,
-          orientation,
-          dominantHex: dominant.hex,
-          colorFamily: dominant.colorFamily,
-          tierRequired: row.tier_required,
-          previewKey,
-          thumbnailKey,
-          sourceChecksum,
-          published: true,
-        },
-        create: {
-          title: row.title,
-          slug: wpSlug,
-          description: row.description || null,
-          categoryId: category!.id,
-          orientation,
-          dominantHex: dominant.hex,
-          colorFamily: dominant.colorFamily,
-          tierRequired: row.tier_required,
-          previewKey,
-          thumbnailKey,
-          sourceChecksum,
-          published: true,
-        },
-      });
-
-      await tx.wallpaperTag.deleteMany({ where: { wallpaperId: wp.id } });
-      if (tagIds.length > 0) {
-        await tx.wallpaperTag.createMany({
-          data: tagIds.map((tagId) => ({ wallpaperId: wp.id, tagId })),
-          skipDuplicates: true,
-        });
-      }
-
-      for (const v of variants) {
-        const storageKey = `wallpapers/${wpSlug}/${v.deviceType.toLowerCase()}.${v.format}`;
-        await tx.wallpaperFile.upsert({
-          where: {
-            wallpaperId_deviceType: {
-              wallpaperId: wp.id,
-              deviceType: v.deviceType,
-            },
-          },
-          update: {
-            width: v.width,
-            height: v.height,
-            format: v.format,
-            storageKey,
-            sizeBytes: v.sizeBytes,
-          },
-          create: {
-            wallpaperId: wp.id,
-            deviceType: v.deviceType,
-            width: v.width,
-            height: v.height,
-            format: v.format,
-            storageKey,
-            sizeBytes: v.sizeBytes,
-          },
-        });
-      }
+    const result = await ingestWallpaperAsset({
+      prisma,
+      storage,
+      sourceBuffer,
+      title: row.title,
+      categoryName: row.category,
+      tags: tagNames,
+      tierRequired: row.tier_required,
+      description: row.description,
+      orientation: row.orientation,
+      format,
+      published: true,
+      force,
+      dryRun,
     });
 
-    processed += 1;
-    console.log(
-      `  [uploaded] ${row.title} (${wpSlug}) — ${dominant.hex} ${dominant.colorFamily}, ${variants.length} variants`
-    );
+    if (result.status === "unchanged") {
+      skippedUnchanged += 1;
+      console.log(`  [unchanged] ${result.title} (${result.slug}) — metadata synced`);
+    } else if (result.status === "dry_run") {
+      processed += 1;
+      console.log(
+        `  [dry-run] ${result.title} -> color=${result.dominantHex} (${result.colorFamily}), orientation=${result.orientation}, variants=${result.variantCount}`
+      );
+    } else {
+      processed += 1;
+      console.log(
+        `  [uploaded] ${result.title} (${result.slug}) — ${result.dominantHex} ${result.colorFamily}, ${result.variantCount} variants`
+      );
+    }
   }
 
   console.log(

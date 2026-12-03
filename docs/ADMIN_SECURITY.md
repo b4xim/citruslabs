@@ -7,10 +7,10 @@
    - When `ADMIN_PATH_PREFIX` is set (e.g. `ops-8f3c2a`), direct `/admin` and `/api/admin` paths also return `404`, and only `https://<ADMIN_HOST>/<ADMIN_PATH_PREFIX>/...` resolves.
    - `/robots.txt` on `ADMIN_HOST` returns `Disallow: /`, and all responses include `X-Robots-Tag: noindex, nofollow, noarchive`.
 
-2. **Allow-Listed Magic Link + Mandatory TOTP 2FA:**
-   - Only emails listed in `ADMIN_EMAILS` can generate a 10-minute single-use login link. Non-allow-listed emails receive a generic `200` response without sending mail or leaking membership.
+2. **User ID + Password + Mandatory TOTP 2FA:**
+   - Sign in with your configured `ADMIN_USERNAME` (or email in `ADMIN_EMAILS`) and `ADMIN_PASSWORD` (supports plaintext or `scrypt:<salt>:<hex>` hash).
    - Sessions expire after 12 hours, use `httpOnly` + `SameSite=Strict` cookies, and require a verified TOTP code (or single-use recovery code).
-   - 5 consecutive failed TOTP attempts lock the admin account for 15 minutes and log `admin.totp_locked` to `admin_audit_log`.
+   - 5 consecutive failed password or TOTP attempts lock the admin account for 15 minutes and log `admin.password_locked` / `admin.totp_locked` to `admin_audit_log`.
 
 3. **Audit Logging:**
    - Every login, TOTP enrollment, failure/lockout, logout, and mutating admin action writes `(admin_email, action, target, metadata, ip, timestamp)` to `admin_audit_log`.

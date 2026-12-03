@@ -2,6 +2,7 @@ import Link from "next/link";
 import { OrderStatus, Prisma } from "@prisma/client";
 import { Download } from "lucide-react";
 import { RevenueBarChart } from "@/components/admin/AdminCharts";
+import { AdminOrderActions } from "@/components/admin/AdminOrderActions";
 import { AdminShell } from "@/components/admin/AdminShell";
 import { requireVerifiedAdminPage } from "@/lib/admin/auth";
 import { getAdminApiBasePath, getAdminUiBasePath } from "@/lib/admin/gate";
@@ -351,7 +352,8 @@ export default async function AdminSalesPage({
                 <th className="py-2.5 pr-4">Amount</th>
                 <th className="py-2.5 pr-4">Status</th>
                 <th className="py-2.5 pr-4">Email</th>
-                <th className="py-2.5">Created</th>
+                <th className="py-2.5 pr-4">Created</th>
+                <th className="py-2.5">Actions</th>
               </tr>
             </thead>
             <tbody className="divide-y divide-white/[0.06]">
@@ -369,14 +371,21 @@ export default async function AdminSalesPage({
                   </td>
                   <td className="py-2.5 pr-4 uppercase">{o.status}</td>
                   <td className="py-2.5 pr-4">{o.customerEmail}</td>
-                  <td className="py-2.5 text-neutral-400">
+                  <td className="py-2.5 pr-4 text-neutral-400">
                     {o.createdAt.toISOString().slice(0, 16).replace("T", " ")}
+                  </td>
+                  <td className="py-2.5">
+                    <AdminOrderActions
+                      orderId={o.id}
+                      status={o.status}
+                      apiBasePath={apiBase}
+                    />
                   </td>
                 </tr>
               ))}
               {orders.length === 0 && (
                 <tr>
-                  <td colSpan={7} className="py-6 text-center text-neutral-500">
+                  <td colSpan={8} className="py-6 text-center text-neutral-500">
                     No matching orders.
                   </td>
                 </tr>

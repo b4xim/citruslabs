@@ -104,3 +104,31 @@ export function DownloadsAreaChart({
     </div>
   );
 }
+
+export function FunnelBarChart({
+  data,
+}: {
+  data: Array<{ stage: string; count: number }>;
+}) {
+  return (
+    <div className="h-64 w-full">
+      <ResponsiveContainer width="100%" height="100%">
+        <BarChart data={data}>
+          <CartesianGrid stroke="rgba(255,255,255,0.06)" vertical={false} />
+          <XAxis dataKey="stage" stroke="#737373" fontSize={11} />
+          <YAxis stroke="#737373" fontSize={11} />
+          <Tooltip
+            contentStyle={{
+              backgroundColor: "#141414",
+              border: "1px solid rgba(255,255,255,0.12)",
+              borderRadius: "12px",
+              fontSize: "12px",
+              color: "#fff",
+            }}
+          />
+          <Bar dataKey="count" fill="#FF5416" radius={[6, 6, 0, 0]} />
+        </BarChart>
+      </ResponsiveContainer>
+    </div>
+  );
+}

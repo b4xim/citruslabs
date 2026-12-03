@@ -12,7 +12,26 @@
 
 # Environment files
 .env
-.env*.local
+.env.*
+!.env.example
+
+# Private documentation & internal notes
+README.private.md
+docs/README.private.md
+*.private.md
+
+# Certificates, private keys & database backups
+*.pem
+*.key
+*.crt
+*.p12
+*.pfx
+*.sql.gz
+*.dump
+*.sqlite
+*.sqlite3
+*.db
+/backups/
 
 # Local storage & uploads
 /.storage

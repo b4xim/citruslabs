@@ -59,7 +59,7 @@ export default async function WallpaperDetailPage({
     <main className="min-h-screen bg-[#0B0B0B] text-white">
       <Navbar />
 
-      <section className="mx-auto max-w-6xl px-6 pt-4">
+      <section className="mx-auto max-w-6xl px-6 pt-4 lg:max-w-[1440px] lg:px-10 2xl:max-w-[1640px]">
         <div className="flex items-center justify-between gap-4">
           <Link
             href={user ? "/vault" : "/gallery"}

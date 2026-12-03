@@ -18,8 +18,7 @@ import {
 export const ADMIN_SESSION_COOKIE_NAME = "citruslabs_admin_session";
 export const ADMIN_PENDING_TOTP_COOKIE_NAME = "citruslabs_admin_pending_totp";
 const ADMIN_SESSION_TTL_HOURS = 12;
-const ADMIN_MAGIC_LINK_TTL_MINUTES = 10;
-const MAX_TOTP_FAILURES = 5;
+const MAX_AUTH_FAILURES = 5;
 const LOCKOUT_MINUTES = 15;
 
 export function getAdminAllowlist(
@@ -41,6 +40,69 @@ export function isAdminEmailAllowed(
   return allowlist.has(email.trim().toLowerCase());
 }
 
+function timingSafeStringMatch(a: string, b: string): boolean {
+  const digestA = crypto.createHash("sha256").update(a, "utf8").digest();
+  const digestB = crypto.createHash("sha256").update(b, "utf8").digest();
+  return crypto.timingSafeEqual(digestA, digestB);
+}
+
+export function verifyConfiguredAdminPassword(
+  submittedPassword: string,
+  configuredPassword: string | undefined = process.env.ADMIN_PASSWORD
+): boolean {
+  if (!configuredPassword || configuredPassword.length === 0) {
+    return false;
+  }
+  if (configuredPassword.startsWith("scrypt:")) {
+    const parts = configuredPassword.split(":");
+    if (parts.length !== 3) return false;
+    const [, salt, expectedHex] = parts;
+    if (!salt || !expectedHex) return false;
+    const derived = crypto.scryptSync(submittedPassword, salt, 64);
+    const expected = Buffer.from(expectedHex, "hex");
+    if (derived.length !== expected.length) return false;
+    return crypto.timingSafeEqual(derived, expected);
+  }
+  return timingSafeStringMatch(submittedPassword, configuredPassword);
+}
+
+export function resolveConfiguredAdminIdentity(params: {
+  userId: string;
+  adminUsername?: string;
+  adminEmails?: string;
+}): string | null {
+  const candidate = params.userId.trim().toLowerCase();
+  if (!candidate) return null;
+
+  const allowlist = getAdminAllowlist(params.adminEmails);
+  const configuredUsername = (params.adminUsername ?? "").trim().toLowerCase();
+
+  if (configuredUsername && timingSafeStringMatch(candidate, configuredUsername)) {
+    const primaryEmail = allowlist.values().next().value as string | undefined;
+    return primaryEmail ?? configuredUsername;
+  }
+
+  for (const allowedEmail of allowlist) {
+    if (timingSafeStringMatch(candidate, allowedEmail)) {
+      return allowedEmail;
+    }
+  }
+
+  return null;
+}
+
+export function isAdminSessionIdentityAllowed(
+  identity: string,
+  adminUsername: string | undefined = process.env.ADMIN_USERNAME,
+  adminEmails: string | undefined = process.env.ADMIN_EMAILS
+): boolean {
+  const normalized = identity.trim().toLowerCase();
+  if (!normalized) return false;
+  if (isAdminEmailAllowed(normalized, adminEmails)) return true;
+  const configuredUser = (adminUsername ?? "").trim().toLowerCase();
+  return Boolean(configuredUser && normalized === configuredUser);
+}
+
 export function getAdminEncryptionSecret(): string {
   const secret = process.env.AUTH_SECRET;
   if (secret && secret.length >= 16) return secret;
@@ -50,79 +112,61 @@ export function getAdminEncryptionSecret(): string {
   throw new Error("AUTH_SECRET is required in production.");
 }
 
-export async function createAdminMagicLinkToken(
-  email: string
-): Promise<{ rawToken: string; expiresAt: Date } | null> {
-  const normalized = email.trim().toLowerCase();
-  if (!isAdminEmailAllowed(normalized)) {
-    return null;
-  }
-
-  const rawToken = crypto.randomBytes(32).toString("hex");
-  const expiresAt = new Date(
-    Date.now() + ADMIN_MAGIC_LINK_TTL_MINUTES * 60 * 1000
-  );
-
-  await prisma.adminVerificationToken.deleteMany({
-    where: {
-      identifier: normalized,
-      expires: { lt: new Date() },
-    },
-  });
-
-  await prisma.adminVerificationToken.create({
-    data: {
-      identifier: normalized,
-      token: hashToken(rawToken),
-      expires: expiresAt,
-    },
-  });
-
-  return { rawToken, expiresAt };
-}
-
-export async function verifyAdminMagicLinkAndCreateSession(params: {
-  email: string;
-  rawToken: string;
+export async function authenticateAdminWithPassword(params: {
+  userId: string;
+  password: string;
   ip: string;
-}): Promise<{
-  sessionToken: string;
-  expiresAt: Date;
-  adminUserId: string;
-  totpEnabled: boolean;
-} | null> {
-  const normalized = params.email.trim().toLowerCase();
-  if (!isAdminEmailAllowed(normalized)) {
-    return null;
-  }
-
-  const tokenHash = hashToken(params.rawToken);
-  const record = await prisma.adminVerificationToken.findUnique({
-    where: {
-      identifier_token: { identifier: normalized, token: tokenHash },
-    },
+}): Promise<
+  | {
+      ok: true;
+      sessionToken: string;
+      expiresAt: Date;
+      adminUserId: string;
+      totpEnabled: boolean;
+    }
+  | { ok: false; locked?: boolean; error: string }
+> {
+  const resolvedIdentity = resolveConfiguredAdminIdentity({
+    userId: params.userId,
+    adminUsername: process.env.ADMIN_USERNAME,
+    adminEmails: process.env.ADMIN_EMAILS,
   });
 
-  if (!record || record.expires < new Date()) {
-    return null;
+  if (!resolvedIdentity) {
+    // Perform password digest comparison anyway to avoid user-enumeration timing leaks
+    verifyConfiguredAdminPassword(params.password);
+    return { ok: false, error: "Invalid user ID or password." };
   }
-
-  const deleted = await prisma.adminVerificationToken.deleteMany({
-    where: {
-      identifier: normalized,
-      token: tokenHash,
-    },
-  });
-  if (deleted.count !== 1) return null;
 
   const adminUser = await prisma.adminUser.upsert({
-    where: { email: normalized },
+    where: { email: resolvedIdentity },
     update: {},
-    create: { email: normalized },
+    create: { email: resolvedIdentity },
   });
 
   if (adminUser.lockedUntil && adminUser.lockedUntil > new Date()) {
-    return null;
+    return {
+      ok: false,
+      locked: true,
+      error: "Account temporarily locked due to repeated failed attempts.",
+    };
+  }
+
+  if (!verifyConfiguredAdminPassword(params.password)) {
+    const locked = await recordFailedAttempt(
+      adminUser.id,
+      adminUser.email,
+      adminUser.failedAttempts,
+      params.ip,
+      "password"
+    );
+    return {
+      ok: false,
+      locked,
+      error: locked
+        ? "Too many failed sign-in attempts. Locked for 15 minutes."
+        : "Invalid user ID or password.",
+    };
   }
 
   const sessionToken = crypto.randomBytes(32).toString("hex");
@@ -130,17 +174,24 @@ export async function verifyAdminMagicLinkAndCreateSession(params: {
     Date.now() + ADMIN_SESSION_TTL_HOURS * 60 * 60 * 1000
   );
 
-  await prisma.adminSession.create({
-    data: {
-      adminUserId: adminUser.id,
-      sessionToken: hashToken(sessionToken),
-      totpVerified: false,
-      ip: params.ip,
-      expires: expiresAt,
-    },
-  });
+  await prisma.$transaction([
+    prisma.adminUser.update({
+      where: { id: adminUser.id },
+      data: { failedAttempts: 0, lockedUntil: null },
+    }),
+    prisma.adminSession.create({
+      data: {
+        adminUserId: adminUser.id,
+        sessionToken: hashToken(sessionToken),
+        totpVerified: false,
+        ip: params.ip,
+        expires: expiresAt,
+      },
+    }),
+  ]);
 
   return {
+    ok: true,
     sessionToken,
     expiresAt,
     adminUserId: adminUser.id,
@@ -171,7 +222,7 @@ export async function getCurrentAdminSession(): Promise<VerifiedAdminContext | n
       return null;
     }
 
-    if (!isAdminEmailAllowed(session.adminUser.email)) {
+    if (!isAdminSessionIdentityAllowed(session.adminUser.email)) {
       return null;
     }
 
@@ -390,10 +441,11 @@ async function recordFailedAttempt(
   adminUserId: string,
   adminEmail: string,
   currentFailures: number,
-  ip: string
+  ip: string,
+  kind: "password" | "totp" = "totp"
 ): Promise<boolean> {
   const nextFailures = currentFailures + 1;
-  const shouldLock = nextFailures >= MAX_TOTP_FAILURES;
+  const shouldLock = nextFailures >= MAX_AUTH_FAILURES;
 
   await prisma.adminUser.update({
     where: { id: adminUserId },
@@ -407,7 +459,9 @@ async function recordFailedAttempt(
 
   await writeAdminAuditLog({
     adminEmail,
-    action: shouldLock ? "admin.totp_locked" : "admin.totp_failed",
+    action: shouldLock
+      ? `admin.${kind}_locked`
+      : `admin.${kind}_failed`,
     target: adminEmail,
     metadata: { attempts: nextFailures },
     ip,

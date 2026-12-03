@@ -111,7 +111,7 @@ export default async function HomePage() {
   return (
     <main className="min-h-screen bg-[#0B0B0B] text-white">
       {/* HERO FRAME — Styled after the rounded burnt-orange/charcoal hero in reference */}
-      <section className="mx-auto max-w-6xl px-4 pt-4 sm:px-6 sm:pt-6">
+      <section className="mx-auto max-w-6xl px-4 pt-4 sm:px-6 sm:pt-6 lg:max-w-[1440px] lg:px-10 2xl:max-w-[1640px]">
         <div className="relative overflow-hidden rounded-[28px] border border-white/10 bg-[#141414]">
           <img
             src="/images/hero-impasto.jpg"
@@ -190,7 +190,7 @@ export default async function HomePage() {
       </section>
 
       {/* PANORAMIC ARCED GALLERY SHOWCASE */}
-      <section className="mx-auto max-w-6xl px-6 pt-24 sm:pt-32">
+      <section className="mx-auto max-w-6xl px-6 pt-24 sm:pt-32 lg:max-w-[1440px] lg:px-10 2xl:max-w-[1640px]">
         <div className="mx-auto max-w-2xl text-center">
           <p className="text-xs font-medium text-[#FF5A1F]">
             Behind the Brushwork
@@ -237,7 +237,7 @@ export default async function HomePage() {
       </section>
 
       {/* EDITORIAL SPLIT + SELECTED WORKS TRIO */}
-      <section className="mx-auto max-w-6xl px-6 pt-28 sm:pt-36">
+      <section className="mx-auto max-w-6xl px-6 pt-28 sm:pt-36 lg:max-w-[1440px] lg:px-10 2xl:max-w-[1640px]">
         <div className="grid items-end gap-8 md:grid-cols-12">
           <div className="md:col-span-7">
             <p className="text-xs font-medium text-[#FF5A1F]">Selected Works</p>
@@ -293,7 +293,7 @@ export default async function HomePage() {
       </section>
 
       {/* FREE SAMPLE PACK EMAIL SIGNUP */}
-      <section id="sample-pack" className="mx-auto max-w-6xl px-6 pt-28 sm:pt-32">
+      <section id="sample-pack" className="mx-auto max-w-6xl px-6 pt-28 sm:pt-32 lg:max-w-[1440px] lg:px-10 2xl:max-w-[1640px]">
         <div className="grid items-center gap-10 rounded-[28px] border border-white/[0.08] bg-[#141414] p-7 sm:p-10 lg:grid-cols-12 lg:p-12">
           <div className="lg:col-span-6">
             <p className="text-xs font-medium text-[#FF5A1F]">
@@ -332,7 +332,7 @@ export default async function HomePage() {
       <PricingSection prices={prices} defaultMethod={hint.suggestedMethod} />
 
       {/* FAQ */}
-      <section id="faq" className="mx-auto max-w-6xl px-6 pt-28 sm:pt-36">
+      <section id="faq" className="mx-auto max-w-6xl px-6 pt-28 sm:pt-36 lg:max-w-[1440px] lg:px-10 2xl:max-w-[1640px]">
         <div className="grid gap-10 lg:grid-cols-12">
           <div className="lg:col-span-5">
             <p className="text-xs font-medium text-[#FF5A1F]">FAQ</p>

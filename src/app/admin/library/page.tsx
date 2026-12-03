@@ -1,0 +1,293 @@
+import Link from "next/link";
+import { AdminShell } from "@/components/admin/AdminShell";
+import { AdminWallpaperFormButton } from "@/components/admin/AdminWallpaperFormModal";
+import { PublishToggleButton } from "@/components/admin/PublishToggleButton";
+import { requireVerifiedAdminPage } from "@/lib/admin/auth";
+import { getAdminApiBasePath, getAdminUiBasePath } from "@/lib/admin/gate";
+import { prisma } from "@/lib/db";
+import { getStorageDriver } from "@/lib/storage";
+
+export const dynamic = "force-dynamic";
+
+const PAGE_SIZE = 25;
+
+function formatBytes(bytes: number): string {
+  if (bytes < 1024 * 1024) return `${(bytes / 1024).toFixed(1)} KB`;
+  if (bytes < 1024 * 1024 * 1024) return `${(bytes / (1024 * 1024)).toFixed(1)} MB`;
+  return `${(bytes / (1024 * 1024 * 1024)).toFixed(2)} GB`;
+}
+
+export default async function AdminLibraryPage({
+  searchParams,
+}: {
+  searchParams: Promise<{ q?: string; tier?: string; page?: string }>;
+}) {
+  const admin = await requireVerifiedAdminPage();
+  const uiBase = getAdminUiBasePath();
+  const apiBase = getAdminApiBasePath();
+  const sp = await searchParams;
+  const page = Math.max(1, Number(sp.page ?? 1) || 1);
+  const q = sp.q?.trim() ?? "";
+  const tierFilter = sp.tier?.toUpperCase() || "";
+  const storage = getStorageDriver();
+
+  const [rows, totalCountRows, storageTotal, allCategories, allTags] =
+    await Promise.all([
+      prisma.$queryRaw<
+        Array<{
+          wallpaper_id: string;
+          title: string;
+          slug: string;
+          description: string | null;
+          published: boolean;
+          tier_required: "FREE" | "STARTER" | "PRO";
+          orientation: "LANDSCAPE" | "ULTRAWIDE" | "PORTRAIT" | "SQUARE";
+          color_family: string;
+          thumbnail_key: string | null;
+          category_name: string;
+          tag_names: string[];
+          storage_bytes: bigint;
+          download_count: number;
+        }>
+      >`
+        SELECT
+          w."id" AS wallpaper_id,
+          w."title",
+          w."slug",
+          w."description",
+          w."published",
+          w."tier_required"::text AS tier_required,
+          w."orientation"::text AS orientation,
+          w."color_family"::text AS color_family,
+          w."thumbnail_key",
+          c."name" AS category_name,
+          COALESCE(
+            ARRAY_AGG(t."name" ORDER BY t."name") FILTER (WHERE t."name" IS NOT NULL),
+            ARRAY[]::text[]
+          ) AS tag_names,
+          COALESCE(f_agg."storage_bytes", 0)::bigint AS storage_bytes,
+          COALESCE(d_agg."download_count", 0)::int AS download_count
+        FROM "wallpapers" w
+        JOIN "categories" c ON c."id" = w."category_id"
+        LEFT JOIN "wallpaper_tags" wt ON wt."wallpaper_id" = w."id"
+        LEFT JOIN "tags" t ON t."id" = wt."tag_id"
+        LEFT JOIN (
+          SELECT "wallpaper_id", SUM("size_bytes")::bigint AS storage_bytes
+          FROM "wallpaper_files"
+          GROUP BY "wallpaper_id"
+        ) f_agg ON f_agg."wallpaper_id" = w."id"
+        LEFT JOIN (
+          SELECT wf."wallpaper_id", COUNT(*)::int AS download_count
+          FROM "downloads" d
+          JOIN "wallpaper_files" wf ON wf."id" = d."file_id"
+          GROUP BY wf."wallpaper_id"
+        ) d_agg ON d_agg."wallpaper_id" = w."id"
+        WHERE (${q} = '' OR w."title" ILIKE '%' || ${q} || '%' OR w."slug" ILIKE '%' || ${q} || '%')
+          AND (${tierFilter} = '' OR w."tier_required"::text = ${tierFilter})
+        GROUP BY w."id", c."name", f_agg."storage_bytes", d_agg."download_count"
+        ORDER BY w."created_at" DESC
+        LIMIT ${PAGE_SIZE} OFFSET ${(page - 1) * PAGE_SIZE}
+      `,
+      prisma.$queryRaw<Array<{ cnt: number }>>`
+        SELECT COUNT(*)::int AS cnt
+        FROM "wallpapers" w
+        WHERE (${q} = '' OR w."title" ILIKE '%' || ${q} || '%' OR w."slug" ILIKE '%' || ${q} || '%')
+          AND (${tierFilter} = '' OR w."tier_required"::text = ${tierFilter})
+      `,
+      prisma.wallpaperFile.aggregate({
+        _sum: { sizeBytes: true },
+        _count: { _all: true },
+      }),
+      prisma.category.findMany({
+        orderBy: [{ sortOrder: "asc" }, { name: "asc" }],
+        select: { name: true },
+      }),
+      prisma.tag.findMany({
+        orderBy: { name: "asc" },
+        select: { name: true },
+      }),
+    ]);
+
+  const totalCount = totalCountRows[0]?.cnt ?? 0;
+  const totalPages = Math.max(1, Math.ceil(totalCount / PAGE_SIZE));
+  const categoryNames = allCategories.map((c) => c.name);
+  const tagNames = allTags.map((t) => t.name);
+
+  return (
+    <AdminShell
+      adminEmail={admin.email}
+      uiBasePath={uiBase}
+      apiBasePath={apiBase}
+      activeTab="library"
+      title="Wallpaper Library"
+      subtitle="Upload new artworks with metadata, edit details, publish/unpublish with audit logging, and inspect storage footprint."
+    >
+      <div className="grid gap-4 sm:grid-cols-3">
+        <div className="rounded-2xl border border-white/[0.08] bg-[#141414] p-5">
+          <p className="text-xs text-neutral-400">Matching Artworks</p>
+          <p className="mt-2 text-2xl font-semibold text-white">{totalCount}</p>
+        </div>
+        <div className="rounded-2xl border border-white/[0.08] bg-[#141414] p-5">
+          <p className="text-xs text-neutral-400">Total Master Files</p>
+          <p className="mt-2 text-2xl font-semibold text-white">
+            {storageTotal._count._all}
+          </p>
+        </div>
+        <div className="rounded-2xl border border-white/[0.08] bg-[#141414] p-5">
+          <p className="text-xs text-neutral-400">Total Storage Used</p>
+          <p className="mt-2 text-2xl font-semibold text-[#FF7038]">
+            {formatBytes(storageTotal._sum.sizeBytes ?? 0)}
+          </p>
+        </div>
+      </div>
+
+      <div className="flex flex-col gap-3 rounded-2xl border border-white/[0.08] bg-[#141414] p-4 lg:flex-row lg:items-center lg:justify-between">
+        <form
+          method="GET"
+          className="grid flex-1 gap-3 sm:grid-cols-4"
+        >
+          <input
+            type="search"
+            name="q"
+            defaultValue={q}
+            placeholder="Search title or slug..."
+            className="h-10 rounded-xl border border-white/10 bg-[#0B0B0B] px-3 text-xs text-white sm:col-span-2"
+          />
+          <select
+            name="tier"
+            defaultValue={tierFilter}
+            className="h-10 rounded-xl border border-white/10 bg-[#0B0B0B] px-3 text-xs text-white"
+          >
+            <option value="">All Tiers</option>
+            <option value="FREE">Free Sample</option>
+            <option value="STARTER">Starter</option>
+            <option value="PRO">Pro</option>
+          </select>
+          <button
+            type="submit"
+            className="h-10 rounded-xl border border-white/15 bg-[#1B1B1B] text-xs font-semibold text-white hover:border-white/30"
+          >
+            Filter Library
+          </button>
+        </form>
+
+        <div className="shrink-0">
+          <AdminWallpaperFormButton
+            mode="create"
+            apiBasePath={apiBase}
+            categories={categoryNames}
+            suggestedTags={tagNames}
+          />
+        </div>
+      </div>
+
+      <div className="rounded-2xl border border-white/[0.08] bg-[#141414] p-6">
+        <div className="overflow-x-auto">
+          <table className="w-full text-left text-xs">
+            <thead className="border-b border-white/10 text-neutral-400">
+              <tr>
+                <th className="py-2.5 pr-4">Artwork</th>
+                <th className="py-2.5 pr-4">Category</th>
+                <th className="py-2.5 pr-4">Tier</th>
+                <th className="py-2.5 pr-4 text-right">Downloads</th>
+                <th className="py-2.5 pr-4 text-right">Storage</th>
+                <th className="py-2.5 pr-4">Status</th>
+                <th className="py-2.5">Actions</th>
+              </tr>
+            </thead>
+            <tbody className="divide-y divide-white/[0.06]">
+              {rows.map((r) => {
+                const thumbUrl = r.thumbnail_key
+                  ? storage.getPublicUrl(r.thumbnail_key)
+                  : null;
+                return (
+                  <tr key={r.wallpaper_id} className="text-neutral-200">
+                    <td className="py-2.5 pr-4">
+                      <div className="flex items-center gap-3">
+                        <div className="h-10 w-14 shrink-0 overflow-hidden rounded-lg border border-white/10 bg-[#0B0B0B]">
+                          {thumbUrl && (
+                            <img
+                              src={thumbUrl}
+                              alt={r.title}
+                              className="h-full w-full object-cover"
+                            />
+                          )}
+                        </div>
+                        <div>
+                          <p className="font-medium text-white">{r.title}</p>
+                          <p className="text-[11px] text-neutral-500">
+                            /{r.slug}
+                          </p>
+                        </div>
+                      </div>
+                    </td>
+                    <td className="py-2.5 pr-4 text-neutral-400">
+                      {r.category_name}
+                    </td>
+                    <td className="py-2.5 pr-4">{r.tier_required}</td>
+                    <td className="py-2.5 pr-4 text-right">{r.download_count}</td>
+                    <td className="py-2.5 pr-4 text-right text-neutral-400">
+                      {formatBytes(Number(r.storage_bytes))}
+                    </td>
+                    <td className="py-2.5 pr-4">
+                      <PublishToggleButton
+                        wallpaperId={r.wallpaper_id}
+                        title={r.title}
+                        published={r.published}
+                        apiBasePath={apiBase}
+                      />
+                    </td>
+                    <td className="py-2.5">
+                      <AdminWallpaperFormButton
+                        mode="edit"
+                        apiBasePath={apiBase}
+                        categories={categoryNames}
+                        suggestedTags={tagNames}
+                        initial={{
+                          id: r.wallpaper_id,
+                          title: r.title,
+                          slug: r.slug,
+                          description: r.description ?? "",
+                          categoryName: r.category_name,
+                          tags: r.tag_names ?? [],
+                          tierRequired: r.tier_required,
+                          orientation: r.orientation,
+                          published: r.published,
+                          thumbnailUrl: thumbUrl,
+                        }}
+                      />
+                    </td>
+                  </tr>
+                );
+              })}
+            </tbody>
+          </table>
+        </div>
+
+        <div className="mt-4 flex items-center justify-between text-xs text-neutral-400">
+          <span>
+            Page {page} of {totalPages}
+          </span>
+          <div className="flex gap-2">
+            {page > 1 && (
+              <Link
+                href={`${uiBase}/library?page=${page - 1}`}
+                className="rounded-full border border-white/10 px-3 py-1 hover:text-white"
+              >
+                Previous
+              </Link>
+            )}
+            {page < totalPages && (
+              <Link
+                href={`${uiBase}/library?page=${page + 1}`}
+                className="rounded-full border border-white/10 px-3 py-1 hover:text-white"
+              >
+                Next
+              </Link>
+            )}
+          </div>
+        </div>
+      </div>
+    </AdminShell>
+  );
+}

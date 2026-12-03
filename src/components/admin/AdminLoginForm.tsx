@@ -1,7 +1,7 @@
 "use client";
 
 import { useState } from "react";
-import { ArrowRight, CheckCircle2, Shield } from "lucide-react";
+import { ArrowRight, Lock, Shield, User } from "lucide-react";
 
 export function AdminLoginForm({
   apiBasePath,
@@ -10,8 +10,9 @@ export function AdminLoginForm({
   apiBasePath: string;
   initialError?: string;
 }) {
-  const [email, setEmail] = useState("");
-  const [status, setStatus] = useState<"idle" | "loading" | "sent" | "error">(
+  const [userId, setUserId] = useState("");
+  const [password, setPassword] = useState("");
+  const [status, setStatus] = useState<"idle" | "loading" | "error">(
     initialError ? "error" : "idle"
   );
   const [message, setMessage] = useState(initialError);
@@ -21,19 +22,18 @@ export function AdminLoginForm({
     setStatus("loading");
     setMessage("");
     try {
-      const res = await fetch(`${apiBasePath}/auth/magic-link`, {
+      const res = await fetch(`${apiBasePath}/auth/login`, {
         method: "POST",
         headers: { "Content-Type": "application/json" },
-        body: JSON.stringify({ email }),
+        body: JSON.stringify({ userId, password }),
       });
       const data = await res.json();
       if (!res.ok) {
         setStatus("error");
-        setMessage(data.error ?? "Unable to process request.");
+        setMessage(data.error ?? "Invalid user ID or password.");
         return;
       }
-      setStatus("sent");
-      setMessage(data.message);
+      window.location.href = data.redirectTo ?? "/";
     } catch {
       setStatus("error");
       setMessage("Network error.");
@@ -44,20 +44,46 @@ export function AdminLoginForm({
     <form onSubmit={handleSubmit} className="space-y-4">
       <div>
         <label
-          htmlFor="admin-email"
+          htmlFor="admin-user-id"
           className="block text-xs font-medium text-neutral-300"
         >
-          Allow-listed Admin Email
+          User ID
         </label>
-        <input
-          id="admin-email"
-          type="email"
-          required
-          value={email}
-          onChange={(e) => setEmail(e.target.value)}
-          placeholder="ops@citruslabs.com"
-          className="mt-2 h-11 w-full rounded-xl border border-white/15 bg-[#0B0B0B] px-4 text-sm text-white placeholder:text-neutral-600 focus:border-[#FF5416] focus:outline-none"
-        />
+        <div className="relative mt-2">
+          <User className="pointer-events-none absolute left-3.5 top-1/2 h-4 w-4 -translate-y-1/2 text-neutral-500" />
+          <input
+            id="admin-user-id"
+            type="text"
+            autoComplete="username"
+            required
+            value={userId}
+            onChange={(e) => setUserId(e.target.value)}
+            placeholder="admin"
+            className="h-11 w-full rounded-xl border border-white/15 bg-[#0B0B0B] pl-10 pr-4 text-sm text-white placeholder:text-neutral-600 focus:border-[#FF5416] focus:outline-none"
+          />
+        </div>
+      </div>
+
+      <div>
+        <label
+          htmlFor="admin-password"
+          className="block text-xs font-medium text-neutral-300"
+        >
+          Password
+        </label>
+        <div className="relative mt-2">
+          <Lock className="pointer-events-none absolute left-3.5 top-1/2 h-4 w-4 -translate-y-1/2 text-neutral-500" />
+          <input
+            id="admin-password"
+            type="password"
+            autoComplete="current-password"
+            required
+            value={password}
+            onChange={(e) => setPassword(e.target.value)}
+            placeholder="••••••••••••"
+            className="h-11 w-full rounded-xl border border-white/15 bg-[#0B0B0B] pl-10 pr-4 text-sm text-white placeholder:text-neutral-600 focus:border-[#FF5416] focus:outline-none"
+          />
+        </div>
       </div>
 
       <button
@@ -67,17 +93,10 @@ export function AdminLoginForm({
       >
         <span className="inline-flex items-center gap-2">
           <Shield className="h-4 w-4" />
-          {status === "loading" ? "Sending..." : "Send Admin Login Link"}
+          {status === "loading" ? "Signing in..." : "Sign In"}
         </span>
         <ArrowRight className="h-4 w-4" />
       </button>
-
-      {status === "sent" && (
-        <div className="flex items-start gap-2 rounded-xl border border-emerald-500/30 bg-emerald-500/10 p-3.5 text-xs text-emerald-300">
-          <CheckCircle2 className="mt-0.5 h-4 w-4 shrink-0" />
-          <span>{message}</span>
-        </div>
-      )}
 
       {status === "error" && message && (
         <p className="rounded-xl border border-red-500/30 bg-red-500/10 p-3.5 text-xs text-red-300">

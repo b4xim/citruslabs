@@ -34,14 +34,17 @@ export function AdminShell({
   }> = [
     { key: "overview", label: "Overview", href: uiBasePath },
     { key: "sales", label: "Sales", href: `${uiBasePath}/sales` },
+    { key: "funnel", label: "Funnel", href: `${uiBasePath}/funnel` },
     { key: "downloads", label: "Downloads", href: `${uiBasePath}/downloads` },
-    { key: "health", label: "Payments & Webhooks", href: `${uiBasePath}/payments` },
+    { key: "library", label: "Library", href: `${uiBasePath}/library` },
+    { key: "users", label: "Users", href: `${uiBasePath}/users` },
+    { key: "health", label: "System Health", href: `${uiBasePath}/health` },
   ];
 
   return (
     <main className="min-h-screen bg-[#0B0B0B] text-white">
       <header className="border-b border-white/10 bg-[#111111]">
-        <div className="mx-auto flex max-w-7xl flex-wrap items-center justify-between gap-4 px-5 py-4 sm:px-6">
+        <div className="mx-auto flex max-w-7xl flex-wrap items-center justify-between gap-4 px-5 py-4 sm:px-6 lg:max-w-[1440px] lg:px-10 2xl:max-w-[1640px]">
           <div className="flex items-center gap-4">
             <Link href={uiBasePath} className="inline-flex items-center gap-2">
               <img
@@ -63,7 +66,7 @@ export function AdminShell({
           </div>
         </div>
 
-        <nav className="mx-auto flex max-w-7xl gap-2 overflow-x-auto px-5 pb-3 sm:px-6">
+        <nav className="mx-auto flex max-w-7xl gap-2 overflow-x-auto px-5 pb-3 sm:px-6 lg:max-w-[1440px] lg:px-10 2xl:max-w-[1640px]">
           {navItems.map((item) => {
             const active = activeTab === item.key;
             return (
@@ -83,7 +86,7 @@ export function AdminShell({
         </nav>
       </header>
 
-      <div className="mx-auto max-w-7xl space-y-8 px-5 py-8 sm:px-6">
+      <div className="mx-auto max-w-7xl space-y-8 px-5 py-8 sm:px-6 lg:max-w-[1440px] lg:px-10 2xl:max-w-[1640px]">
         <div>
           <h1 className="text-3xl font-semibold tracking-[-0.03em] text-white">
             {title}

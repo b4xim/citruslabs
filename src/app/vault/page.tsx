@@ -82,7 +82,7 @@ export default async function VaultPage({ searchParams }: VaultPageProps) {
     <main className="min-h-screen bg-[#0B0B0B] text-white">
       <Navbar />
 
-      <section className="mx-auto max-w-6xl px-6 pb-10 pt-6">
+      <section className="mx-auto max-w-6xl px-6 pb-10 pt-6 lg:max-w-[1440px] lg:px-10 2xl:max-w-[1640px]">
         <div className="flex flex-col justify-between gap-6 md:flex-row md:items-end">
           <div>
             <p className="text-xs font-medium text-[#FF5A1F]">
@@ -131,7 +131,7 @@ export default async function VaultPage({ searchParams }: VaultPageProps) {
             </div>
           </div>
         ) : (
-          <div className="mt-8 grid gap-5 sm:grid-cols-2 lg:grid-cols-3">
+          <div className="mt-8 grid gap-5 sm:grid-cols-2 lg:grid-cols-3 xl:grid-cols-4">
             {wallpapers.map((wp) => {
               const unlocked = canAccessWallpaperTier({
                 userTier: user.tier,

@@ -1,5 +1,10 @@
+import crypto from "crypto";
 import { describe, expect, it } from "vitest";
-import { isAdminEmailAllowed } from "@/lib/admin/auth";
+import {
+  isAdminEmailAllowed,
+  resolveConfiguredAdminIdentity,
+  verifyConfiguredAdminPassword,
+} from "@/lib/admin/auth";
 import { evaluateAdminGate } from "@/lib/admin/gate";
 import {
   decryptAdminSecret,
@@ -17,7 +22,7 @@ describe("Admin host & secret path 404 gating", () => {
       "/admin",
       "/admin/login",
       "/admin/payments",
-      "/api/admin/auth/magic-link",
+      "/api/admin/auth/login",
       "/api/admin/webhooks/123/replay",
       "/ops-9f2a",
       "/ops-9f2a/payments",
@@ -101,6 +106,40 @@ describe("Admin allow-list, TOTP 2FA, encryption, and recovery codes", () => {
     expect(isAdminEmailAllowed("ops@citruslabs.com", allow)).toBe(true);
     expect(isAdminEmailAllowed("attacker@evil.com", allow)).toBe(false);
     expect(isAdminEmailAllowed("founder@citruslabs.com", "")).toBe(false);
+  });
+
+  it("verifies configured admin userId and plaintext or scrypt password safely", () => {
+    expect(verifyConfiguredAdminPassword("anything", "")).toBe(false);
+    expect(verifyConfiguredAdminPassword("wrong", "secret-pass")).toBe(false);
+    expect(verifyConfiguredAdminPassword("secret-pass", "secret-pass")).toBe(true);
+
+    const salt = "randomsalt16";
+    const hash = crypto.scryptSync("strong-pass", salt, 64).toString("hex");
+    const scryptValue = `scrypt:${salt}:${hash}`;
+    expect(verifyConfiguredAdminPassword("strong-pass", scryptValue)).toBe(true);
+    expect(verifyConfiguredAdminPassword("wrong-pass", scryptValue)).toBe(false);
+
+    expect(
+      resolveConfiguredAdminIdentity({
+        userId: "Basim",
+        adminUsername: "basim",
+        adminEmails: "basim@citruslabs.co",
+      })
+    ).toBe("basim@citruslabs.co");
+    expect(
+      resolveConfiguredAdminIdentity({
+        userId: "basim",
+        adminUsername: "basim",
+        adminEmails: "",
+      })
+    ).toBe("basim");
+    expect(
+      resolveConfiguredAdminIdentity({
+        userId: "attacker",
+        adminUsername: "basim",
+        adminEmails: "basim@citruslabs.co",
+      })
+    ).toBeNull();
   });
 
   it("generates and verifies RFC 6238 TOTP codes with +/- 1 step drift", () => {

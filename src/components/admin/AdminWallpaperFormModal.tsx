@@ -1,0 +1,557 @@
+"use client";
+
+import { useEffect, useState } from "react";
+import { useRouter } from "next/navigation";
+import { ImagePlus, Loader2, Pencil, Upload, X } from "lucide-react";
+
+export interface EditableWallpaperRow {
+  id: string;
+  title: string;
+  slug: string;
+  description: string;
+  categoryName: string;
+  tags: string[];
+  tierRequired: "FREE" | "STARTER" | "PRO";
+  orientation: "LANDSCAPE" | "ULTRAWIDE" | "PORTRAIT" | "SQUARE";
+  published: boolean;
+  thumbnailUrl: string | null;
+}
+
+interface AdminWallpaperFormModalProps {
+  apiBasePath: string;
+  categories: string[];
+  suggestedTags: string[];
+  mode: "create" | "edit";
+  initial?: EditableWallpaperRow;
+}
+
+function slugifyClient(input: string): string {
+  return input
+    .toLowerCase()
+    .trim()
+    .replace(/['’]/g, "")
+    .replace(/[^a-z0-9]+/g, "-")
+    .replace(/^-+|-+$/g, "");
+}
+
+export function AdminWallpaperFormButton({
+  apiBasePath,
+  categories,
+  suggestedTags,
+  mode,
+  initial,
+}: AdminWallpaperFormModalProps) {
+  const router = useRouter();
+  const [open, setOpen] = useState(false);
+
+  const [title, setTitle] = useState(initial?.title ?? "");
+  const [slug, setSlug] = useState(initial?.slug ?? "");
+  const [slugTouched, setSlugTouched] = useState(mode === "edit");
+  const [description, setDescription] = useState(initial?.description ?? "");
+  const [useNewCategory, setUseNewCategory] = useState(
+    categories.length === 0
+  );
+  const [selectedCategory, setSelectedCategory] = useState(
+    initial?.categoryName ?? categories[0] ?? ""
+  );
+  const [newCategoryName, setNewCategoryName] = useState("");
+  const [tagsInput, setTagsInput] = useState(
+    initial?.tags.join(", ") ?? ""
+  );
+  const [tierRequired, setTierRequired] = useState<"FREE" | "STARTER" | "PRO">(
+    initial?.tierRequired ?? "PRO"
+  );
+  const [orientation, setOrientation] = useState<string>(
+    mode === "edit" && initial?.orientation ? initial.orientation : "AUTO"
+  );
+  const [format, setFormat] = useState<"jpg" | "png">("jpg");
+  const [published, setPublished] = useState<boolean>(
+    initial?.published ?? true
+  );
+  const [file, setFile] = useState<File | null>(null);
+  const [previewObjectUrl, setPreviewObjectUrl] = useState<string | null>(null);
+  const [loading, setLoading] = useState(false);
+  const [error, setError] = useState("");
+
+  useEffect(() => {
+    return () => {
+      if (previewObjectUrl) {
+        URL.revokeObjectURL(previewObjectUrl);
+      }
+    };
+  }, [previewObjectUrl]);
+
+  function resetFormForOpen() {
+    setTitle(initial?.title ?? "");
+    setSlug(initial?.slug ?? "");
+    setSlugTouched(mode === "edit");
+    setDescription(initial?.description ?? "");
+    const knownCategory = initial?.categoryName
+      ? categories.includes(initial.categoryName)
+      : categories.length > 0;
+    setUseNewCategory(!knownCategory);
+    setSelectedCategory(initial?.categoryName ?? categories[0] ?? "");
+    setNewCategoryName("");
+    setTagsInput(initial?.tags.join(", ") ?? "");
+    setTierRequired(initial?.tierRequired ?? "PRO");
+    setOrientation(
+      mode === "edit" && initial?.orientation ? initial.orientation : "AUTO"
+    );
+    setFormat("jpg");
+    setPublished(initial?.published ?? true);
+    setFile(null);
+    if (previewObjectUrl) {
+      URL.revokeObjectURL(previewObjectUrl);
+      setPreviewObjectUrl(null);
+    }
+    setError("");
+    setOpen(true);
+  }
+
+  function handleTitleChange(val: string) {
+    setTitle(val);
+    if (!slugTouched) {
+      setSlug(slugifyClient(val));
+    }
+  }
+
+  function handleFileChange(nextFile: File | null) {
+    if (previewObjectUrl) {
+      URL.revokeObjectURL(previewObjectUrl);
+      setPreviewObjectUrl(null);
+    }
+    setFile(nextFile);
+    if (nextFile) {
+      setPreviewObjectUrl(URL.createObjectURL(nextFile));
+      if (mode === "create" && !title.trim()) {
+        const baseName = nextFile.name
+          .replace(/\.[^.]+$/, "")
+          .replace(/[-_]+/g, " ")
+          .replace(/\b\w/g, (c) => c.toUpperCase());
+        handleTitleChange(baseName);
+      }
+    }
+  }
+
+  function toggleSuggestedTag(tag: string) {
+    const current = tagsInput
+      .split(/[;|,]/)
+      .map((t) => t.trim())
+      .filter(Boolean);
+    const exists = current.some((t) => t.toLowerCase() === tag.toLowerCase());
+    const next = exists
+      ? current.filter((t) => t.toLowerCase() !== tag.toLowerCase())
+      : [...current, tag];
+    setTagsInput(next.join(", "));
+  }
+
+  async function handleSubmit(e: React.FormEvent) {
+    e.preventDefault();
+    setError("");
+
+    if (mode === "create" && !file) {
+      setError("Please select an artwork image to upload.");
+      return;
+    }
+
+    const resolvedCategory = useNewCategory
+      ? newCategoryName.trim()
+      : selectedCategory.trim();
+    if (!resolvedCategory) {
+      setError("Please select or enter a category.");
+      return;
+    }
+
+    setLoading(true);
+    try {
+      const formData = new FormData();
+      formData.append("title", title.trim());
+      if (slug.trim()) formData.append("slug", slug.trim());
+      formData.append("description", description.trim());
+      formData.append("categoryName", resolvedCategory);
+      formData.append("tags", tagsInput);
+      formData.append("tierRequired", tierRequired);
+      formData.append("orientation", orientation);
+      formData.append("format", format);
+      formData.append("published", String(published));
+      if (file) {
+        formData.append("file", file);
+      }
+
+      const endpoint =
+        mode === "create"
+          ? `${apiBasePath}/wallpapers`
+          : `${apiBasePath}/wallpapers/${initial!.id}`;
+      const res = await fetch(endpoint, {
+        method: mode === "create" ? "POST" : "PATCH",
+        body: formData,
+      });
+
+      const data = await res.json();
+      if (!res.ok) {
+        setError(data.error ?? "Failed to save wallpaper.");
+        return;
+      }
+
+      setOpen(false);
+      router.refresh();
+    } catch {
+      setError("Network error while saving wallpaper.");
+    } finally {
+      setLoading(false);
+    }
+  }
+
+  const activePreviewSrc = previewObjectUrl ?? initial?.thumbnailUrl ?? null;
+
+  return (
+    <>
+      {mode === "create" ? (
+        <button
+          type="button"
+          onClick={resetFormForOpen}
+          className="inline-flex h-10 items-center gap-2 rounded-xl bg-[#FF5416] px-4 text-xs font-semibold text-white transition-colors hover:bg-[#FF672F]"
+        >
+          <Upload className="h-3.5 w-3.5" />
+          Upload Wallpaper
+        </button>
+      ) : (
+        <button
+          type="button"
+          onClick={resetFormForOpen}
+          className="inline-flex items-center gap-1 rounded-full border border-white/15 bg-[#181818] px-3 py-1 text-[11px] font-medium text-neutral-200 transition-colors hover:border-[#FF5416]/60 hover:text-white"
+        >
+          <Pencil className="h-3 w-3" />
+          Edit
+        </button>
+      )}
+
+      {open && (
+        <div className="fixed inset-0 z-50 flex items-center justify-center overflow-y-auto bg-black/75 p-4 backdrop-blur-sm">
+          <div className="my-8 w-full max-w-2xl rounded-2xl border border-white/15 bg-[#151515] p-6 text-left shadow-2xl">
+            <div className="flex items-start justify-between gap-4 border-b border-white/10 pb-4">
+              <div>
+                <p className="text-[11px] font-medium uppercase tracking-wider text-[#FF7038]">
+                  {mode === "create" ? "New Artwork" : "Edit Artwork"}
+                </p>
+                <h2 className="mt-1 text-lg font-semibold text-white">
+                  {mode === "create"
+                    ? "Upload Wallpaper & Details"
+                    : `Edit “${initial?.title}”`}
+                </h2>
+              </div>
+              <button
+                type="button"
+                disabled={loading}
+                onClick={() => setOpen(false)}
+                aria-label="Close modal"
+                className="rounded-lg border border-white/10 p-1.5 text-neutral-400 hover:border-white/25 hover:text-white"
+              >
+                <X className="h-4 w-4" />
+              </button>
+            </div>
+
+            <form onSubmit={handleSubmit} className="mt-5 space-y-5">
+              {/* Image upload & preview */}
+              <div>
+                <label className="block text-xs font-medium text-neutral-300">
+                  {mode === "create"
+                    ? "Master Artwork File (JPEG, PNG, WebP, TIFF, AVIF · max 50 MB)"
+                    : "Replace Master Artwork (optional — leave empty to edit text & metadata only)"}
+                </label>
+
+                <div className="mt-2 flex flex-col gap-4 sm:flex-row sm:items-center">
+                  <label className="flex flex-1 cursor-pointer flex-col items-center justify-center rounded-xl border border-dashed border-white/20 bg-[#0B0B0B] px-4 py-5 text-center transition-colors hover:border-[#FF5416]/70">
+                    <ImagePlus className="h-5 w-5 text-[#FF7038]" />
+                    <span className="mt-2 text-xs font-medium text-white">
+                      {file ? file.name : "Choose artwork image"}
+                    </span>
+                    <span className="mt-1 text-[11px] text-neutral-500">
+                      {file
+                        ? `${(file.size / (1024 * 1024)).toFixed(2)} MB · generates 5 device crops + watermarked previews`
+                        : "Automatically resizes 4K Desktop, Ultrawide, Phone, iPad & Lock Screen"}
+                    </span>
+                    <input
+                      type="file"
+                      accept="image/jpeg,image/png,image/webp,image/tiff,image/avif"
+                      onChange={(e) =>
+                        handleFileChange(e.target.files?.[0] ?? null)
+                      }
+                      className="sr-only"
+                    />
+                  </label>
+
+                  {activePreviewSrc && (
+                    <div className="h-28 w-40 shrink-0 overflow-hidden rounded-xl border border-white/15 bg-[#0B0B0B]">
+                      <img
+                        src={activePreviewSrc}
+                        alt="Artwork preview"
+                        className="h-full w-full object-cover"
+                      />
+                    </div>
+                  )}
+                </div>
+              </div>
+
+              {/* Title & Slug */}
+              <div className="grid gap-4 sm:grid-cols-2">
+                <div>
+                  <label
+                    htmlFor="wp-title"
+                    className="block text-xs font-medium text-neutral-300"
+                  >
+                    Title *
+                  </label>
+                  <input
+                    id="wp-title"
+                    type="text"
+                    required
+                    value={title}
+                    onChange={(e) => handleTitleChange(e.target.value)}
+                    placeholder="e.g. Golden Mesa Horizon"
+                    className="mt-1.5 h-10 w-full rounded-xl border border-white/15 bg-[#0B0B0B] px-3 text-xs text-white placeholder:text-neutral-600 focus:border-[#FF5416] focus:outline-none"
+                  />
+                </div>
+
+                <div>
+                  <label
+                    htmlFor="wp-slug"
+                    className="block text-xs font-medium text-neutral-300"
+                  >
+                    URL Slug
+                  </label>
+                  <input
+                    id="wp-slug"
+                    type="text"
+                    value={slug}
+                    onChange={(e) => {
+                      setSlugTouched(true);
+                      setSlug(e.target.value);
+                    }}
+                    placeholder="golden-mesa-horizon"
+                    className="mt-1.5 h-10 w-full rounded-xl border border-white/15 bg-[#0B0B0B] px-3 font-mono text-xs text-neutral-200 placeholder:text-neutral-600 focus:border-[#FF5416] focus:outline-none"
+                  />
+                </div>
+              </div>
+
+              {/* Description */}
+              <div>
+                <label
+                  htmlFor="wp-desc"
+                  className="block text-xs font-medium text-neutral-300"
+                >
+                  Description / Artwork Story
+                </label>
+                <textarea
+                  id="wp-desc"
+                  rows={3}
+                  value={description}
+                  onChange={(e) => setDescription(e.target.value)}
+                  placeholder="Describe brushstrokes, colour palette, and mood shown on the artwork detail page..."
+                  className="mt-1.5 w-full rounded-xl border border-white/15 bg-[#0B0B0B] p-3 text-xs leading-relaxed text-white placeholder:text-neutral-600 focus:border-[#FF5416] focus:outline-none"
+                />
+              </div>
+
+              {/* Category & Tier */}
+              <div className="grid gap-4 sm:grid-cols-2">
+                <div>
+                  <div className="flex items-center justify-between">
+                    <label className="block text-xs font-medium text-neutral-300">
+                      Category *
+                    </label>
+                    {categories.length > 0 && (
+                      <button
+                        type="button"
+                        onClick={() => setUseNewCategory((prev) => !prev)}
+                        className="text-[11px] font-medium text-[#FF7038] hover:underline"
+                      >
+                        {useNewCategory
+                          ? "Pick existing"
+                          : "+ New category"}
+                      </button>
+                    )}
+                  </div>
+                  {useNewCategory ? (
+                    <input
+                      type="text"
+                      required
+                      value={newCategoryName}
+                      onChange={(e) => setNewCategoryName(e.target.value)}
+                      placeholder="e.g. Atmospheric Landscapes"
+                      className="mt-1.5 h-10 w-full rounded-xl border border-white/15 bg-[#0B0B0B] px-3 text-xs text-white placeholder:text-neutral-600 focus:border-[#FF5416] focus:outline-none"
+                    />
+                  ) : (
+                    <select
+                      value={selectedCategory}
+                      onChange={(e) => setSelectedCategory(e.target.value)}
+                      className="mt-1.5 h-10 w-full rounded-xl border border-white/15 bg-[#0B0B0B] px-3 text-xs text-white focus:border-[#FF5416] focus:outline-none"
+                    >
+                      {categories.map((cat) => (
+                        <option key={cat} value={cat}>
+                          {cat}
+                        </option>
+                      ))}
+                    </select>
+                  )}
+                </div>
+
+                <div>
+                  <label
+                    htmlFor="wp-tier"
+                    className="block text-xs font-medium text-neutral-300"
+                  >
+                    Access Tier *
+                  </label>
+                  <select
+                    id="wp-tier"
+                    value={tierRequired}
+                    onChange={(e) =>
+                      setTierRequired(
+                        e.target.value as "FREE" | "STARTER" | "PRO"
+                      )
+                    }
+                    className="mt-1.5 h-10 w-full rounded-xl border border-white/15 bg-[#0B0B0B] px-3 text-xs text-white focus:border-[#FF5416] focus:outline-none"
+                  >
+                    <option value="FREE">FREE (Public Sample)</option>
+                    <option value="STARTER">STARTER (Starter + Pro)</option>
+                    <option value="PRO">PRO (Pro Vault Only)</option>
+                  </select>
+                </div>
+              </div>
+
+              {/* Orientation & Format */}
+              <div className="grid gap-4 sm:grid-cols-2">
+                <div>
+                  <label
+                    htmlFor="wp-orientation"
+                    className="block text-xs font-medium text-neutral-300"
+                  >
+                    Orientation
+                  </label>
+                  <select
+                    id="wp-orientation"
+                    value={orientation}
+                    onChange={(e) => setOrientation(e.target.value)}
+                    className="mt-1.5 h-10 w-full rounded-xl border border-white/15 bg-[#0B0B0B] px-3 text-xs text-white focus:border-[#FF5416] focus:outline-none"
+                  >
+                    <option value="AUTO">Auto-detect from image</option>
+                    <option value="LANDSCAPE">LANDSCAPE (16:9 / 4:3)</option>
+                    <option value="ULTRAWIDE">ULTRAWIDE (21:9)</option>
+                    <option value="PORTRAIT">PORTRAIT (9:16)</option>
+                    <option value="SQUARE">SQUARE (1:1)</option>
+                  </select>
+                </div>
+
+                {(mode === "create" || file) && (
+                  <div>
+                    <label
+                      htmlFor="wp-format"
+                      className="block text-xs font-medium text-neutral-300"
+                    >
+                      Master Variant Format
+                    </label>
+                    <select
+                      id="wp-format"
+                      value={format}
+                      onChange={(e) =>
+                        setFormat(e.target.value === "png" ? "png" : "jpg")
+                      }
+                      className="mt-1.5 h-10 w-full rounded-xl border border-white/15 bg-[#0B0B0B] px-3 text-xs text-white focus:border-[#FF5416] focus:outline-none"
+                    >
+                      <option value="jpg">JPEG (MozJPEG Quality 93)</option>
+                      <option value="png">PNG (Lossless Compression)</option>
+                    </select>
+                  </div>
+                )}
+              </div>
+
+              {/* Tags */}
+              <div>
+                <label
+                  htmlFor="wp-tags"
+                  className="block text-xs font-medium text-neutral-300"
+                >
+                  Tags (comma-separated)
+                </label>
+                <input
+                  id="wp-tags"
+                  type="text"
+                  value={tagsInput}
+                  onChange={(e) => setTagsInput(e.target.value)}
+                  placeholder="impasto, golden-hour, alpine, warm-ochre"
+                  className="mt-1.5 h-10 w-full rounded-xl border border-white/15 bg-[#0B0B0B] px-3 text-xs text-white placeholder:text-neutral-600 focus:border-[#FF5416] focus:outline-none"
+                />
+                {suggestedTags.length > 0 && (
+                  <div className="mt-2 flex flex-wrap gap-1.5">
+                    {suggestedTags.slice(0, 14).map((t) => {
+                      const active = tagsInput
+                        .split(/[;|,]/)
+                        .map((x) => x.trim().toLowerCase())
+                        .includes(t.toLowerCase());
+                      return (
+                        <button
+                          key={t}
+                          type="button"
+                          onClick={() => toggleSuggestedTag(t)}
+                          className={`rounded-full border px-2.5 py-0.5 text-[11px] transition-colors ${
+                            active
+                              ? "border-[#FF5416] bg-[#FF5416]/20 text-[#FF885C]"
+                              : "border-white/10 bg-[#0B0B0B] text-neutral-400 hover:text-white"
+                          }`}
+                        >
+                          {t}
+                        </button>
+                      );
+                    })}
+                  </div>
+                )}
+              </div>
+
+              {/* Published toggle */}
+              <label className="flex items-center gap-2.5 text-xs text-neutral-300">
+                <input
+                  type="checkbox"
+                  checked={published}
+                  onChange={(e) => setPublished(e.target.checked)}
+                  className="h-4 w-4 rounded border-white/20 bg-[#0B0B0B] accent-[#FF5416]"
+                />
+                Published in public gallery &amp; member vault
+              </label>
+
+              {error && (
+                <p className="rounded-xl border border-red-500/30 bg-red-500/10 p-3 text-xs text-red-300">
+                  {error}
+                </p>
+              )}
+
+              <div className="flex items-center justify-end gap-3 border-t border-white/10 pt-4">
+                <button
+                  type="button"
+                  disabled={loading}
+                  onClick={() => setOpen(false)}
+                  className="rounded-xl border border-white/15 px-4 py-2 text-xs text-neutral-300 hover:text-white"
+                >
+                  Cancel
+                </button>
+                <button
+                  type="submit"
+                  disabled={loading}
+                  className="inline-flex items-center gap-2 rounded-xl bg-[#FF5416] px-5 py-2 text-xs font-semibold text-white hover:bg-[#FF672F] disabled:opacity-60"
+                >
+                  {loading && <Loader2 className="h-3.5 w-3.5 animate-spin" />}
+                  {loading
+                    ? file
+                      ? "Processing 5 variants..."
+                      : "Saving..."
+                    : mode === "create"
+                    ? "Upload & Publish"
+                    : "Save Changes"}
+                </button>
+              </div>
+            </form>
+          </div>
+        </div>
+      )}
+    </>
+  );
+}

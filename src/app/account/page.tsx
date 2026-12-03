@@ -70,7 +70,7 @@ export default async function AccountPage() {
     <main className="min-h-screen bg-[#0B0B0B] text-white">
       <Navbar />
 
-      <section className="mx-auto max-w-6xl space-y-8 px-6 pb-16 pt-6">
+      <section className="mx-auto max-w-6xl space-y-8 px-6 pb-16 pt-6 lg:max-w-[1440px] lg:px-10 2xl:max-w-[1640px]">
         <div className="flex flex-wrap items-center justify-between gap-4 rounded-[26px] border border-white/[0.08] bg-[#141414] p-7">
           <div>
             <p className="text-xs font-medium text-[#FF5A1F]">Member Account</p>

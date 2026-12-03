@@ -13,6 +13,7 @@
     "db:migrate": "prisma migrate dev",
     "db:migrate:deploy": "prisma migrate deploy",
     "db:seed": "tsx prisma/seed.ts",
+    "seed:demo": "tsx scripts/seed-demo-analytics.ts",
     "db:studio": "prisma studio",
     "upload:wallpapers": "tsx scripts/upload-wallpapers.ts"
   },

@@ -22,7 +22,7 @@ export function PricingSection({ prices, defaultMethod }: PricingSectionProps) {
   const proFormatted = formatCurrencyAmount(prices.PRO[currency], currency);
 
   return (
-    <section id="pricing" className="mx-auto max-w-6xl px-6 pt-28 sm:pt-36">
+    <section id="pricing" className="mx-auto max-w-6xl px-6 pt-28 sm:pt-36 lg:max-w-[1440px] lg:px-10 2xl:max-w-[1640px]">
       <div className="mx-auto max-w-2xl text-center">
         <p className="text-xs font-medium text-[#FF5A1F]">Pricing</p>
         <h2 className="mt-3 text-4xl font-semibold leading-[1.06] tracking-[-0.03em] text-white sm:text-5xl">

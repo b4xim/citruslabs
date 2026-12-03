@@ -51,7 +51,7 @@ export default async function AdminLoginPage({
           Private Operations Sign-In
         </h1>
         <p className="mt-2 text-xs text-neutral-400">
-          Restricted to allow-listed administrator emails with mandatory TOTP
+          Sign in with your administrator user ID and password, followed by TOTP
           two-factor verification.
         </p>
 

@@ -38,23 +38,32 @@ export default async function GalleryPage({ searchParams }: GalleryPageProps) {
   const sort =
     sp.sort === "oldest" || sp.sort === "title" ? sp.sort : "newest";
 
-  const [categories, wallpapers] = await Promise.all([
-    getPublicCategories(),
-    getPublicWallpapers({
-      category: sp.category || undefined,
-      colorFamily,
-      tier,
-      orientation,
-      q: sp.q?.trim() || undefined,
-      sort,
-    }),
-  ]);
+  let categories: Awaited<ReturnType<typeof getPublicCategories>> = [];
+  let wallpapers: Awaited<ReturnType<typeof getPublicWallpapers>> = [];
+  let dbUnavailable = false;
+
+  try {
+    [categories, wallpapers] = await Promise.all([
+      getPublicCategories(),
+      getPublicWallpapers({
+        category: sp.category || undefined,
+        colorFamily,
+        tier,
+        orientation,
+        q: sp.q?.trim() || undefined,
+        sort,
+      }),
+    ]);
+  } catch (err) {
+    console.error("[gallery] Database query failed:", err);
+    dbUnavailable = true;
+  }
 
   return (
     <main className="min-h-screen bg-[#0B0B0B] text-white">
       <Navbar />
 
-      <section className="mx-auto max-w-6xl px-6 pb-8 pt-6">
+      <section className="mx-auto max-w-6xl px-6 pb-8 pt-6 lg:max-w-[1440px] lg:px-10 2xl:max-w-[1640px]">
         <div className="flex flex-col justify-between gap-6 md:flex-row md:items-end">
           <div>
             <p className="text-xs font-medium text-[#FF5A1F]">
@@ -86,7 +95,18 @@ export default async function GalleryPage({ searchParams }: GalleryPageProps) {
           </Suspense>
         </div>
 
-        {wallpapers.length === 0 ? (
+        {dbUnavailable ? (
+          <div className="mt-10 rounded-[24px] border border-amber-500/30 bg-[#141414] p-10 text-center">
+            <p className="text-base font-medium text-white">
+              Database connection unavailable.
+            </p>
+            <p className="mt-2 text-sm text-neutral-400">
+              Ensure PostgreSQL is running with matching credentials in{" "}
+              <code className="text-neutral-200">.env</code> and run{" "}
+              <code className="text-neutral-200">npm run db:migrate:deploy && npm run db:seed</code>.
+            </p>
+          </div>
+        ) : wallpapers.length === 0 ? (
           <div className="mt-10 rounded-[24px] border border-white/[0.08] bg-[#141414] p-12 text-center">
             <p className="text-base font-medium text-white">
               No wallpapers match your current filters.
@@ -101,7 +121,7 @@ export default async function GalleryPage({ searchParams }: GalleryPageProps) {
             </div>
           </div>
         ) : (
-          <div className="mt-8 grid gap-5 sm:grid-cols-2 lg:grid-cols-3">
+          <div className="mt-8 grid gap-5 sm:grid-cols-2 lg:grid-cols-3 xl:grid-cols-4">
             {wallpapers.map((wp) => (
               <WallpaperCard key={wp.id} wallpaper={wp} />
             ))}

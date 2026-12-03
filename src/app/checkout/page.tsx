@@ -38,7 +38,7 @@ export default async function CheckoutPage({ searchParams }: CheckoutPageProps) 
     <main className="min-h-screen bg-[#0B0B0B] text-white">
       <Navbar />
 
-      <section className="mx-auto max-w-6xl px-6 pb-16 pt-6">
+      <section className="mx-auto max-w-6xl px-6 pb-16 pt-6 lg:max-w-[1440px] lg:px-10 2xl:max-w-[1640px]">
         <div className="mb-8">
           <p className="text-xs font-medium text-[#FF5A1F]">Checkout</p>
           <h1 className="mt-2 text-4xl font-semibold tracking-[-0.03em] text-white sm:text-5xl">
