@@ -171,7 +171,13 @@ export default async function AdminLibraryPage({
           </button>
         </form>
 
-        <div className="shrink-0">
+        <div className="flex shrink-0 flex-wrap items-center gap-2">
+          <Link
+            href={`${uiBase}/settings#homepage-images`}
+            className="inline-flex h-10 items-center rounded-xl border border-white/15 bg-[#1B1B1B] px-4 text-xs font-semibold text-neutral-200 transition-colors hover:border-[#FF5416]/60 hover:text-white"
+          >
+            Homepage Images
+          </Link>
           <AdminWallpaperFormButton
             mode="create"
             apiBasePath={apiBase}

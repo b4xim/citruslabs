@@ -4,7 +4,12 @@ import { AdminShell } from "@/components/admin/AdminShell";
 import { requireVerifiedAdminPage } from "@/lib/admin/auth";
 import { getAdminApiBasePath, getAdminUiBasePath } from "@/lib/admin/gate";
 import { prisma } from "@/lib/db";
-import { getSiteMaintenanceState } from "@/lib/settings";
+import { getPublicWallpapers } from "@/lib/catalog";
+import {
+  DEFAULT_HERO_IMAGE_URL,
+  getHomepageMediaSettings,
+  getSiteMaintenanceState,
+} from "@/lib/settings";
 
 export const dynamic = "force-dynamic";
 
@@ -14,24 +19,31 @@ export default async function AdminSettingsPage() {
   const apiBase = getAdminApiBasePath();
   const isSuperAdmin = admin.role === AdminRole.SUPERADMIN;
 
-  const [maintenance, adminUsers] = isSuperAdmin
-    ? await Promise.all([
-        getSiteMaintenanceState(),
-        prisma.adminUser.findMany({
-          orderBy: [{ role: "asc" }, { createdAt: "asc" }],
-          select: {
-            id: true,
-            email: true,
-            username: true,
-            role: true,
-            isActive: true,
-            totpEnabled: true,
-            lastLoginAt: true,
-            createdAt: true,
-          },
-        }),
-      ])
-    : [null, null];
+  const [homepageSettings, publishedWallpapers, superAdminData] =
+    await Promise.all([
+      getHomepageMediaSettings(),
+      getPublicWallpapers({ sort: "newest" }),
+      isSuperAdmin
+        ? Promise.all([
+            getSiteMaintenanceState(),
+            prisma.adminUser.findMany({
+              orderBy: [{ role: "asc" }, { createdAt: "asc" }],
+              select: {
+                id: true,
+                email: true,
+                username: true,
+                role: true,
+                isActive: true,
+                totpEnabled: true,
+                lastLoginAt: true,
+                createdAt: true,
+              },
+            }),
+          ])
+        : Promise.resolve<[null, null]>([null, null]),
+    ]);
+
+  const [maintenance, adminUsers] = superAdminData;
 
   return (
     <AdminShell
@@ -40,10 +52,23 @@ export default async function AdminSettingsPage() {
       apiBasePath={apiBase}
       activeTab="settings"
       title="Admin Settings"
-      subtitle="Update your password and, for Superadmins, manage Maintenance Mode and Administrator accounts."
+      subtitle="Manage homepage visuals, update your password, and (for Superadmins) configure Maintenance Mode and Administrator accounts."
     >
       <AdminSettingsClient
         apiBasePath={apiBase}
+        homepageSettings={{
+          heroImageUrl: homepageSettings.heroImageUrl,
+          defaultHeroUrl: DEFAULT_HERO_IMAGE_URL,
+          showcaseWallpaperIds: homepageSettings.showcaseWallpaperIds,
+        }}
+        publishedWallpapers={publishedWallpapers.map((wp) => ({
+          id: wp.id,
+          title: wp.title,
+          slug: wp.slug,
+          categoryName: wp.category.name,
+          tierRequired: wp.tierRequired,
+          thumbnailUrl: wp.thumbnailUrl ?? wp.previewUrl ?? null,
+        }))}
         currentAdmin={{
           id: admin.adminUserId,
           email: admin.email,

@@ -18,6 +18,7 @@
 # Private documentation & internal notes
 README.private.md
 docs/README.private.md
+docs/youpi-setup.private.md
 *.private.md
 
 # Certificates, private keys & database backups
@@ -47,3 +48,4 @@ Thumbs.db
 next-env.d.ts
 
 PRODUCTION_SETUP.md
+docs/PRODUCTION_SETUP.md

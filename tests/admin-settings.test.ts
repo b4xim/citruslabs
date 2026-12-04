@@ -6,10 +6,15 @@ import { POST as passwordPost } from "@/app/api/admin/settings/password/route";
 import { PATCH as userPatch } from "@/app/api/admin/settings/users/[id]/route";
 import { POST as usersPost } from "@/app/api/admin/settings/users/route";
 import {
+  PATCH as homepagePatch,
+  POST as homepagePost,
+} from "@/app/api/admin/settings/homepage/route";
+import {
   hashAdminPassword,
   verifyConfiguredAdminPassword,
 } from "@/lib/admin/auth";
 import { prisma } from "@/lib/db";
+import { resolveHomepageShowcase } from "@/lib/settings";
 
 vi.mock("next/headers", () => ({
   cookies: vi.fn(async () => ({
@@ -152,6 +157,98 @@ describe("Admin settings passwords, RBAC, and maintenance mode", () => {
       expect(resPatch.status).toBe(403);
     } finally {
       spy.mockRestore();
+    }
+  });
+
+  it("resolves pinned homepage showcase wallpapers in order and ignores missing IDs", () => {
+    const wallpapers = [
+      { id: "w1" },
+      { id: "w2" },
+      { id: "w3" },
+      { id: "w4" },
+      { id: "w5" },
+      { id: "w6" },
+      { id: "w7" },
+    ];
+
+    expect(
+      resolveHomepageShowcase({
+        wallpapers,
+        selectedIds: ["w5", "missing", "w2", "w5"],
+      }).map((w) => w.id)
+    ).toEqual(["w5", "w2", "w1", "w3", "w4", "w6"]);
+
+    expect(
+      resolveHomepageShowcase({
+        wallpapers: [],
+        selectedIds: ["w1"],
+      })
+    ).toEqual([]);
+  });
+
+  it("protects /api/admin/settings/homepage and validates pinned wallpaper IDs", async () => {
+    process.env.ADMIN_HOST = "admin.citruslabs.com";
+
+    const publicReq = new NextRequest(
+      "https://citruslabs.com/api/admin/settings/homepage",
+      {
+        method: "PATCH",
+        headers: { host: "citruslabs.com", "content-type": "application/json" },
+        body: '{"action":"reset_hero"}',
+      }
+    );
+    expect((await homepagePatch(publicReq)).status).toBe(404);
+    expect((await homepagePost(publicReq)).status).toBe(404);
+
+    const sessionSpy = vi
+      .spyOn(prisma.adminSession, "findUnique")
+      .mockResolvedValue({
+        id: "sess_1",
+        adminUserId: "adm_1",
+        sessionToken: "hashed",
+        totpVerified: true,
+        ip: "127.0.0.1",
+        expires: new Date(Date.now() + 60 * 60 * 1000),
+        createdAt: new Date(),
+        adminUser: {
+          id: "adm_1",
+          email: "ops@citruslabs.co",
+          username: "ops",
+          passwordHash: "scrypt:abc:def",
+          role: AdminRole.ADMIN,
+          isActive: true,
+          totpSecretEncrypted: null,
+          totpEnabled: true,
+          failedAttempts: 0,
+          lockedUntil: null,
+          lastLoginAt: new Date(),
+          createdAt: new Date(),
+          updatedAt: new Date(),
+        },
+      } as never);
+
+    const findManySpy = vi
+      .spyOn(prisma.wallpaper, "findMany")
+      .mockResolvedValue([{ id: "wp_1" }] as never);
+
+    try {
+      const badRes = await homepagePatch(
+        new NextRequest("https://admin.citruslabs.com/api/admin/settings/homepage", {
+          method: "PATCH",
+          headers: {
+            host: "admin.citruslabs.com",
+            "content-type": "application/json",
+          },
+          body: JSON.stringify({
+            action: "set_showcase",
+            wallpaperIds: ["wp_1", "wp_unpublished"],
+          }),
+        })
+      );
+      expect(badRes.status).toBe(400);
+    } finally {
+      sessionSpy.mockRestore();
+      findManySpy.mockRestore();
     }
   });
 });

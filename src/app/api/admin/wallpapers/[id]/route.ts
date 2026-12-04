@@ -1,7 +1,10 @@
 import { NextRequest, NextResponse } from "next/server";
 import { writeAdminAuditLog } from "@/lib/admin/audit";
 import { requireVerifiedAdminApi } from "@/lib/admin/auth";
-import { parseWallpaperMultipart } from "@/lib/admin/wallpaper-upload";
+import {
+  parseWallpaperMultipart,
+  readWallpaperFormData,
+} from "@/lib/admin/wallpaper-upload";
 import { prisma } from "@/lib/db";
 import {
   ingestWallpaperAsset,
@@ -23,15 +26,11 @@ export async function PATCH(
 
   const { id } = await context.params;
 
-  let formData: FormData;
-  try {
-    formData = await req.formData();
-  } catch {
-    return NextResponse.json(
-      { error: "Expected multipart/form-data request." },
-      { status: 400 }
-    );
+  const parsedForm = await readWallpaperFormData(req);
+  if ("errorResponse" in parsedForm) {
+    return parsedForm.errorResponse;
   }
+  const { formData } = parsedForm;
 
   try {
     const fields = await parseWallpaperMultipart(formData);

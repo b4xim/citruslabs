@@ -1,3 +1,4 @@
+import { NextRequest, NextResponse } from "next/server";
 import { Orientation, WallpaperTier } from "@prisma/client";
 import { z } from "zod";
 import { OutputFormat } from "@/lib/pipeline/variants";
@@ -119,4 +120,38 @@ export async function parseWallpaperMultipart(
     published: parsed.data.published,
     fileBuffer,
   };
+}
+
+/**
+ * Parses multipart form data for admin wallpaper create/update requests,
+ * preserving distinct errors for invalid Content-Type vs truncated/oversized streams.
+ */
+export async function readWallpaperFormData(
+  req: NextRequest
+): Promise<{ formData: FormData } | { errorResponse: NextResponse }> {
+  const contentType = req.headers.get("content-type")?.toLowerCase() ?? "";
+  if (!contentType.includes("multipart/form-data")) {
+    return {
+      errorResponse: NextResponse.json(
+        { error: "Expected multipart/form-data request." },
+        { status: 400 }
+      ),
+    };
+  }
+
+  try {
+    const formData = await req.formData();
+    return { formData };
+  } catch (err) {
+    console.error("[admin/wallpapers] Failed to read multipart formData:", err);
+    return {
+      errorResponse: NextResponse.json(
+        {
+          error:
+            "Upload stream could not be parsed (the image may exceed the upload limit or the connection was interrupted).",
+        },
+        { status: 400 }
+      ),
+    };
+  }
 }

@@ -11,6 +11,10 @@ import {
   UserPlus,
   Wrench,
 } from "lucide-react";
+import {
+  AdminHomepageSettingsCard,
+  HomepageWallpaperOption,
+} from "./AdminHomepageSettingsCard";
 
 export interface AdminUserSummary {
   id: string;
@@ -25,6 +29,12 @@ export interface AdminUserSummary {
 
 interface AdminSettingsClientProps {
   apiBasePath: string;
+  homepageSettings: {
+    heroImageUrl: string | null;
+    defaultHeroUrl: string;
+    showcaseWallpaperIds: string[];
+  };
+  publishedWallpapers: HomepageWallpaperOption[];
   currentAdmin: {
     id: string;
     email: string;
@@ -41,6 +51,8 @@ interface AdminSettingsClientProps {
 
 export function AdminSettingsClient({
   apiBasePath,
+  homepageSettings,
+  publishedWallpapers,
   currentAdmin,
   initialMaintenance,
   adminUsers,
@@ -239,6 +251,14 @@ export function AdminSettingsClient({
 
   return (
     <div className="space-y-8">
+      <AdminHomepageSettingsCard
+        apiBasePath={apiBasePath}
+        initialHeroUrl={homepageSettings.heroImageUrl}
+        defaultHeroUrl={homepageSettings.defaultHeroUrl}
+        initialShowcaseIds={homepageSettings.showcaseWallpaperIds}
+        publishedWallpapers={publishedWallpapers}
+      />
+
       {/* Top Grid: Account Password & Maintenance Mode */}
       <div className="grid gap-6 xl:grid-cols-2">
         {/* Change Own Password */}

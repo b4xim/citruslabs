@@ -388,11 +388,14 @@ model AdminUser {
 }
 
 model SiteSettings {
-  id                 String   @id @default("default")
-  maintenanceMode    Boolean  @default(false) @map("maintenance_mode")
-  maintenanceMessage String   @default("CitrusLabs is undergoing scheduled maintenance. Please check back shortly.") @map("maintenance_message")
-  updatedBy          String?  @map("updated_by")
-  updatedAt          DateTime @updatedAt @map("updated_at")
+  id                   String   @id @default("default")
+  maintenanceMode      Boolean  @default(false) @map("maintenance_mode")
+  maintenanceMessage   String   @default("CitrusLabs is undergoing scheduled maintenance. Please check back shortly.") @map("maintenance_message")
+  heroImageUrl         String?  @map("hero_image_url")
+  heroImageKey         String?  @map("hero_image_key")
+  showcaseWallpaperIds String[] @default([]) @map("showcase_wallpaper_ids")
+  updatedBy            String?  @map("updated_by")
+  updatedAt            DateTime @updatedAt @map("updated_at")
 
   @@map("site_settings")
 }

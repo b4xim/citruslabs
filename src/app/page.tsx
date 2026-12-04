@@ -10,6 +10,12 @@ import { getCurrentUser } from "@/lib/auth/session";
 import { getPublicWallpapers } from "@/lib/catalog";
 import { detectRegionPaymentHint, getActiveTierPricesTable } from "@/lib/payments";
 
+import {
+  DEFAULT_HERO_IMAGE_URL,
+  getHomepageMediaSettings,
+  resolveHomepageShowcase,
+} from "@/lib/settings";
+
 export const dynamic = "force-dynamic";
 
 const FALLBACK_SHOWCASE = [
@@ -86,9 +92,10 @@ const FAQS = [
 export default async function HomePage() {
   const reqHeaders = await headers();
   const hint = detectRegionPaymentHint(reqHeaders);
-  const [prices, user] = await Promise.all([
+  const [prices, user, homepageSettings] = await Promise.all([
     getActiveTierPricesTable(),
     getCurrentUser(),
+    getHomepageMediaSettings(),
   ]);
 
   let dbWallpapers: Awaited<ReturnType<typeof getPublicWallpapers>> = [];
@@ -98,19 +105,54 @@ export default async function HomePage() {
     dbWallpapers = [];
   }
 
+  const heroImageUrl =
+    homepageSettings.heroImageUrl || DEFAULT_HERO_IMAGE_URL;
+
+  const pickedWallpapers = resolveHomepageShowcase({
+    wallpapers: dbWallpapers,
+    selectedIds: homepageSettings.showcaseWallpaperIds,
+    maxItems: 6,
+  });
+
   const showcaseItems =
-    dbWallpapers.length >= 6
-      ? dbWallpapers.slice(0, 6).map((wp, idx) => ({
-          slug: wp.slug,
+    pickedWallpapers.length > 0
+      ? pickedWallpapers.map((wp, idx) => ({
+          key: wp.id,
+          href: `/gallery/${wp.slug}`,
           title: wp.title,
           category: wp.category.name,
           image:
             wp.thumbnailUrl ??
+            wp.previewUrl ??
             FALLBACK_SHOWCASE[idx % FALLBACK_SHOWCASE.length].image,
         }))
-      : FALLBACK_SHOWCASE;
+      : FALLBACK_SHOWCASE.map((item) => ({
+          key: item.slug,
+          href: "/gallery",
+          title: item.title,
+          category: item.category,
+          image: item.image,
+        }));
 
   const featuredTrio = showcaseItems.slice(0, 3);
+  const arcGridClass =
+    showcaseItems.length === 1
+      ? "mx-auto max-w-xs grid-cols-1"
+      : showcaseItems.length === 2
+        ? "mx-auto max-w-xl grid-cols-2"
+        : showcaseItems.length === 3
+          ? "mx-auto max-w-4xl grid-cols-2 sm:grid-cols-3"
+          : showcaseItems.length === 4
+            ? "mx-auto max-w-5xl grid-cols-2 sm:grid-cols-4"
+            : showcaseItems.length === 5
+              ? "grid-cols-2 sm:grid-cols-3 lg:grid-cols-5"
+              : "grid-cols-2 sm:grid-cols-3 lg:grid-cols-6";
+  const trioGridClass =
+    featuredTrio.length === 1
+      ? "mx-auto max-w-md md:grid-cols-1"
+      : featuredTrio.length === 2
+        ? "mx-auto max-w-4xl md:grid-cols-2"
+        : "md:grid-cols-3";
 
   return (
     <main className="min-h-screen bg-[#0B0B0B] text-white">
@@ -118,7 +160,7 @@ export default async function HomePage() {
       <section className="mx-auto max-w-6xl px-4 pt-4 sm:px-6 sm:pt-6 lg:max-w-[1800px] lg:px-12 xl:px-16">
         <div className="relative overflow-hidden rounded-[28px] border border-white/10 bg-[#141414]">
           <img
-            src="/images/hero-impasto.jpg"
+            src={heroImageUrl}
             alt="Impasto oil painting of misty mountain ridges in burnt orange and deep charcoal"
             className="absolute inset-0 h-full w-full object-cover object-center"
           />
@@ -215,11 +257,11 @@ export default async function HomePage() {
           </div>
         </div>
 
-        <div className="mt-14 grid grid-cols-2 gap-3 sm:grid-cols-3 lg:grid-cols-6 lg:gap-4 lg:pb-8">
+        <div className={`mt-14 grid gap-3 lg:gap-4 lg:pb-8 ${arcGridClass}`}>
           {showcaseItems.map((item, idx) => (
             <Link
-              key={item.slug}
-              href={`/gallery/${item.slug}`}
+              key={item.key}
+              href={item.href}
               className={`group relative aspect-[3/4] overflow-hidden rounded-2xl border border-white/10 bg-[#151515] transition-all duration-300 hover:z-10 hover:scale-[1.03] hover:border-[#FF5416]/60 ${
                 ARC_TRANSFORMS[idx % ARC_TRANSFORMS.length]
               }`}
@@ -265,11 +307,11 @@ export default async function HomePage() {
           </div>
         </div>
 
-        <div className="mt-10 grid gap-5 md:grid-cols-3">
+        <div className={`mt-10 grid gap-5 ${trioGridClass}`}>
           {featuredTrio.map((item) => (
             <Link
-              key={item.slug}
-              href={`/gallery/${item.slug}`}
+              key={item.key}
+              href={item.href}
               className="group relative aspect-[4/4.6] overflow-hidden rounded-[24px] border border-white/[0.08] bg-[#151515]"
             >
               <img
@@ -317,8 +359,8 @@ export default async function HomePage() {
           <div className="grid grid-cols-3 gap-3 lg:col-span-6">
             {showcaseItems.map((item) => (
               <Link
-                key={item.slug}
-                href={`/gallery/${item.slug}`}
+                key={item.key}
+                href={item.href}
                 className="group relative aspect-square overflow-hidden rounded-2xl border border-white/10 bg-[#0B0B0B]"
               >
                 <img

@@ -10,7 +10,7 @@ function buildWatermarkSvg(width: number, height: number, compact: boolean): Buf
 <svg width="${width}" height="${height}" viewBox="0 0 ${width} ${height}" xmlns="http://www.w3.org/2000/svg">
   <defs>
     <pattern id="wm" width="${Math.round(width * 0.45)}" height="${Math.round(height * 0.35)}" patternUnits="userSpaceOnUse" patternTransform="rotate(-24)">
-      <text x="20" y="${Math.round(height * 0.16)}" fill="rgba(255,255,255,0.22)" font-family="sans-serif" font-weight="600" font-size="${fontSize}" letter-spacing="3">
+      <text x="20" y="${Math.round(height * 0.16)}" fill="rgba(255,255,255,0.22)" font-family="DejaVu Sans, Arial, Helvetica, sans-serif" font-weight="600" font-size="${fontSize}" letter-spacing="3">
         CITRUSLABS PREVIEW
       </text>
     </pattern>
@@ -18,7 +18,7 @@ function buildWatermarkSvg(width: number, height: number, compact: boolean): Buf
   <rect width="100%" height="100%" fill="url(#wm)" />
   <g transform="translate(${width - badgeWidth - 16}, ${height - badgeHeight - 16})">
     <rect width="${badgeWidth}" height="${badgeHeight}" rx="999" fill="rgba(11,11,11,0.68)" stroke="rgba(255,255,255,0.2)" stroke-width="1" />
-    <text x="${badgeWidth / 2}" y="${badgeHeight / 2 + 4}" text-anchor="middle" fill="rgba(255,255,255,0.88)" font-family="sans-serif" font-weight="600" font-size="${badgeFontSize}" letter-spacing="1.2">
+    <text x="${badgeWidth / 2}" y="${badgeHeight / 2 + 4}" text-anchor="middle" fill="rgba(255,255,255,0.88)" font-family="DejaVu Sans, Arial, Helvetica, sans-serif" font-weight="600" font-size="${badgeFontSize}" letter-spacing="1.2">
       ${compact ? "WATERMARKED" : "WATERMARKED PREVIEW"}
     </text>
   </g>

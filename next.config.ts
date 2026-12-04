@@ -16,6 +16,10 @@ const nextConfig: NextConfig = {
   images: {
     unoptimized: true,
   },
+  experimental: {
+    // Admin uploads go through middleware prefix rewriting and support up to 50 MB images.
+    middlewareClientMaxBodySize: "60mb",
+  },
   async headers() {
     return [
       {
