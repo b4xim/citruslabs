@@ -1,6 +1,6 @@
 import { MembershipTier, PaymentProvider as PrismaPaymentProvider } from "@prisma/client";
 
-export type PaymentProviderName = "dodo" | "youpi" | "razorpay";
+export type PaymentProviderName = "dodo" | "razorpay";
 export type SupportedCurrency = "USD" | "INR";
 
 export type WebhookHeaders =
@@ -78,8 +78,6 @@ export function toPrismaProvider(
   switch (name) {
     case "dodo":
       return PrismaPaymentProvider.DODO;
-    case "youpi":
-      return PrismaPaymentProvider.YOUPI;
     case "razorpay":
       return PrismaPaymentProvider.RAZORPAY;
   }
@@ -91,9 +89,8 @@ export function fromPrismaProvider(
   switch (provider) {
     case PrismaPaymentProvider.DODO:
       return "dodo";
-    case PrismaPaymentProvider.YOUPI:
-      return "youpi";
     case PrismaPaymentProvider.RAZORPAY:
+    case PrismaPaymentProvider.YOUPI:
       return "razorpay";
   }
 }

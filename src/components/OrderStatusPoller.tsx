@@ -171,7 +171,8 @@ export function OrderStatusPoller({
 
       <p className="mt-4 text-sm leading-relaxed text-neutral-400">
         For security, CitrusLabs activates access only after receiving a verified
-        server webhook from {data.provider === "youpi" ? "YouPI-PG (UPI reconciliation)" : "Dodo Payments"}.
+        server webhook from{" "}
+        {data.provider === "razorpay" ? "Razorpay" : "Dodo Payments"}.
         This page checks automatically every few seconds.
       </p>
 

@@ -21,12 +21,17 @@ export default function PrivacyPage() {
 
       <section className="space-y-2">
         <h2 className="text-base font-semibold text-white">
-          2. Payment Card &amp; UPI Details
+          2. Payment Card &amp; UPI Details (Razorpay &amp; Dodo Payments)
         </h2>
         <p>
-          CitrusLabs never receives or stores raw card numbers, CVVs, or UPI PINs.
-          International payments are handled by Dodo Payments (Merchant of
-          Record), and Indian UPI payments are handled by our UPI gateway.
+          CitrusLabs never receives or stores raw card numbers, CVVs, banking
+          credentials, or UPI PINs. Indian purchases in INR are processed
+          through <strong>Razorpay</strong> on PCI-DSS compliant checkout flows,
+          and international USD purchases are processed by{" "}
+          <strong>Dodo Payments</strong> (Merchant of Record). We exchange only
+          order references, payment verification IDs, currency, and your
+          checkout email with our payment processors to fulfill your membership
+          and prevent fraud.
         </p>
       </section>
 

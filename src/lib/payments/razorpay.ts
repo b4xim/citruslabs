@@ -51,6 +51,37 @@ export function verifyRazorpayWebhookSignature(params: {
   }
 }
 
+export function verifyRazorpayCheckoutSignature(params: {
+  razorpayOrderId: string;
+  razorpayPaymentId: string;
+  razorpaySignature: string;
+  keySecret: string;
+}): void {
+  if (!params.keySecret) {
+    throw new WebhookSignatureError("RAZORPAY_KEY_SECRET is not configured.");
+  }
+
+  const providedHex = params.razorpaySignature.trim().toLowerCase();
+  if (!/^[a-f0-9]{64}$/.test(providedHex)) {
+    throw new WebhookSignatureError("Invalid Razorpay checkout signature format.");
+  }
+
+  const expectedHex = crypto
+    .createHmac("sha256", params.keySecret)
+    .update(`${params.razorpayOrderId}|${params.razorpayPaymentId}`, "utf8")
+    .digest("hex");
+
+  const providedBuf = Buffer.from(providedHex, "hex");
+  const expectedBuf = Buffer.from(expectedHex, "hex");
+
+  if (
+    providedBuf.length !== expectedBuf.length ||
+    !crypto.timingSafeEqual(providedBuf, expectedBuf)
+  ) {
+    throw new WebhookSignatureError("Razorpay payment signature mismatch.");
+  }
+}
+
 function mapRazorpayEvent(eventName: string): NormalizedWebhookEventType {
   switch (eventName) {
     case "payment.captured":
@@ -142,7 +173,10 @@ export class RazorpayProvider implements PaymentProvider {
   }
 
   isEnabled(): boolean {
-    return this.config.enabled;
+    return (
+      this.config.enabled &&
+      Boolean(this.config.keyId && this.config.keySecret)
+    );
   }
 
   async createCheckout(input: CreateCheckoutInput): Promise<CreateCheckoutResult> {
@@ -151,6 +185,9 @@ export class RazorpayProvider implements PaymentProvider {
     }
     if (!this.config.keyId || !this.config.keySecret) {
       throw new Error("Razorpay credentials are not configured.");
+    }
+    if (!Number.isInteger(input.amount) || input.amount < 100) {
+      throw new Error("Razorpay minimum order amount is 100 paise.");
     }
 
     const auth = Buffer.from(

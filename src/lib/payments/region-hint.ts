@@ -16,7 +16,7 @@ const INDIAN_LANGUAGE_PREFIXES = [
 ];
 
 export interface RegionPaymentHint {
-  suggestedMethod: "dodo" | "youpi";
+  suggestedMethod: "dodo" | "razorpay";
   suggestedCurrency: SupportedCurrency;
   source: "country_header" | "accept_language" | "default";
 }
@@ -35,7 +35,7 @@ export function detectRegionPaymentHint(
 
   if (country === "IN") {
     return {
-      suggestedMethod: "youpi",
+      suggestedMethod: "razorpay",
       suggestedCurrency: "INR",
       source: "country_header",
     };
@@ -61,7 +61,7 @@ export function detectRegionPaymentHint(
     );
     if (looksIndian) {
       return {
-        suggestedMethod: "youpi",
+        suggestedMethod: "razorpay",
         suggestedCurrency: "INR",
         source: "accept_language",
       };
@@ -78,5 +78,5 @@ export function detectRegionPaymentHint(
 export function currencyForMethod(
   method: PaymentProviderName
 ): SupportedCurrency {
-  return method === "youpi" || method === "razorpay" ? "INR" : "USD";
+  return method === "razorpay" ? "INR" : "USD";
 }

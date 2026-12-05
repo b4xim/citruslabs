@@ -1,6 +1,5 @@
 import { DodoProvider } from "./dodo";
 import { RazorpayProvider } from "./razorpay";
-import { YoupiProvider } from "./youpi";
 import {
   PaymentProvider,
   PaymentProviderName,
@@ -34,6 +33,5 @@ function ensureDefaultProvidersRegistered(): void {
   if (providerRegistry.size > 0) return;
 
   registerPaymentProvider(new DodoProvider());
-  registerPaymentProvider(new YoupiProvider());
   registerPaymentProvider(new RazorpayProvider());
 }

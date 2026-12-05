@@ -7,7 +7,6 @@ import { normalizeDodoWebhookPayload } from "./dodo";
 import { grantEntitlement, handleOrderReversal, RefundPolicy } from "./entitlements";
 import { normalizeRazorpayWebhookPayload } from "./razorpay";
 import { getPaymentProvider } from "./registry";
-import { normalizeYoupiWebhookPayload } from "./youpi";
 import {
   NormalizedWebhookEvent,
   PaymentProvider,
@@ -318,7 +317,6 @@ export async function replayFailedWebhookEvent(params: {
   webhookEventId: string;
   db?: PrismaClient;
   refundPolicy?: RefundPolicy;
-  allowYoupiObservedSuccess?: boolean;
 }): Promise<ProcessWebhookResult> {
   const db = params.db ?? prisma;
   const row = await db.webhookEvent.findUnique({
@@ -344,22 +342,14 @@ export async function replayFailedWebhookEvent(params: {
     case PrismaPaymentProvider.DODO:
       normalized = normalizeDodoWebhookPayload(row.eventId, payload);
       break;
-    case PrismaPaymentProvider.YOUPI:
-      normalized = normalizeYoupiWebhookPayload({
-        parsed: payload,
-        eventTypeOverride: row.eventType,
-        eventIdOverride: row.eventId,
-        allowObservedSuccess:
-          params.allowYoupiObservedSuccess ??
-          process.env.YOUPI_ALLOW_OBSERVED_SUCCESS === "true",
-      });
-      break;
     case PrismaPaymentProvider.RAZORPAY:
       normalized = normalizeRazorpayWebhookPayload({
         parsed: payload,
         eventIdOverride: row.eventId,
       });
       break;
+    case PrismaPaymentProvider.YOUPI:
+      throw new Error("YouPI-PG provider has been retired and cannot be replayed.");
   }
 
   return processVerifiedWebhookEvent({

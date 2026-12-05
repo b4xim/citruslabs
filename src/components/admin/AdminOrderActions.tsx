@@ -90,7 +90,7 @@ export function AdminOrderActions({
             <p className="mt-2 text-xs leading-relaxed text-neutral-400">
               {confirmKind === "resend"
                 ? `Re-send the membership confirmation email for order ${orderId}.`
-                : `Marks order ${orderId} as REFUNDED and applies REFUND_POLICY. Actual money must be refunded in Dodo Payments or YouPI-PG's dashboard.`}
+                : `Marks order ${orderId} as REFUNDED and applies REFUND_POLICY. Actual money must be refunded in Dodo Payments or Razorpay's dashboard.`}
             </p>
             <div className="mt-5 flex justify-end gap-2">
               <button

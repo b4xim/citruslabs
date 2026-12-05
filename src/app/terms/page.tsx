@@ -32,9 +32,10 @@ export default function TermsPage() {
           tax/VAT collection.
         </p>
         <p>
-          Indian purchases in INR via UPI are processed directly through our
-          Indian UPI gateway (YouPI-PG). Membership access is activated only
-          after server-side webhook verification of your payment.
+          Indian purchases in INR (UPI, Credit &amp; Debit Cards, NetBanking, and
+          supported Wallets) are processed securely via{" "}
+          <strong>Razorpay</strong>. Membership access is activated immediately
+          upon server-side webhook verification of payment capture.
         </p>
       </section>
 
@@ -59,6 +60,22 @@ export default function TermsPage() {
           Accounts are for individual use only. Automated scraping, credential
           sharing, or bulk redistribution of full-resolution files is prohibited
           and subject to rate limits and account termination.
+        </p>
+      </section>
+
+      <section className="space-y-2">
+        <h2 className="text-base font-semibold text-white">
+          5. Governing Law &amp; Disputes
+        </h2>
+        <p>
+          These Terms are governed by the applicable laws of India (without
+          prejudice to mandatory consumer protections in your jurisdiction). For
+          billing or licence questions before initiating a bank dispute, please
+          reach out via our{" "}
+          <a href="/contact" className="text-[#FF7038] underline">
+            Contact page
+          </a>
+          .
         </p>
       </section>
     </LegalPageShell>

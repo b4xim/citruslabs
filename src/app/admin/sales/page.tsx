@@ -217,7 +217,6 @@ export default async function AdminSalesPage({
         >
           <option value="">All Providers</option>
           <option value="dodo">Dodo</option>
-          <option value="youpi">YouPI-PG</option>
           <option value="razorpay">Razorpay</option>
         </select>
 

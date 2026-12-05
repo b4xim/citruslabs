@@ -1,6 +1,6 @@
 # CitrusLabs — Production Go-Live & Infrastructure Setup Guide
 
-Complete production setup checklist covering **Oracle Cloud (OCI)**, **Cloudflare**, **Dodo Payments**, **YouPI-PG**, **Google OAuth**, **Transactional & Promotional Email**, and **Superadmin First-Run**.
+Complete production setup checklist covering **Oracle Cloud (OCI)**, **Cloudflare**, **Dodo Payments**, **Razorpay**, **Google OAuth**, **Transactional & Promotional Email**, and **Superadmin First-Run**.
 
 ---
 
@@ -116,7 +116,7 @@ Both OCI's cloud Security List and Ubuntu's host `iptables` must allow ports `80
 
 ## 3. Cloudflare Setup (DNS, TLS, Geo-Pricing & Admin Protection)
 
-Routing through Cloudflare is strongly recommended because it automatically provides **`CF-IPCountry` headers**, which CitrusLabs uses to automatically show **India (UPI / ₹ INR)** vs **International (Dodo / \$ USD)** pricing and lock checkout per region.
+Routing through Cloudflare is strongly recommended because it automatically provides **`CF-IPCountry` headers**, which CitrusLabs uses to automatically show **India (Razorpay / ₹ INR)** vs **International (Dodo / \$ USD)** pricing and lock checkout per region.
 
 ### A. DNS Records (Cloudflare Dashboard → DNS)
 Point both records to your OCI VM's public IPv4 with **Proxy status = Proxied (Orange Cloud)**:
@@ -158,27 +158,26 @@ Point both records to your OCI VM's public IPv4 with **Proxy status = Proxied (O
    DODO_WEBHOOK_SECRET=whsec_<secret>
    DODO_STARTER_PRODUCT_ID=pdt_<starter>
    DODO_PRO_PRODUCT_ID=pdt_<pro>
-   PAYMENT_RAZORPAY_ENABLED=false
    ```
 
 ---
 
-## 5. YouPI-PG Setup (India UPI / INR)
+## 5. Razorpay Setup (India INR — UPI, Cards, NetBanking, Wallets)
 
-1. Deploy or configure your self-hosted **YouPI-PG** instance (e.g., `https://pay.yourdomain.in`) and verify your UPI VPA / merchant settings.
-2. Register your webhook receiver URL in YouPI-PG:
-   - **Webhook URL:** `https://yourdomain.com/api/webhooks/youpi`
-   - Copy the webhook HMAC secret → `YOUPI_WEBHOOK_SECRET`.
-3. Verify your INR tier amounts match `tier_prices` (`49900` = ₹499 Starter, `149900` = ₹1,499 Pro).
-4. Set in `.env`:
+1. In the **Razorpay Dashboard**, complete KYC and switch to **Live Mode** (use **Test Mode** first for sandbox verification).
+2. Under **Account & Settings → API Keys**, generate a Key ID (`rzp_live_...` or `rzp_test_...`) and Key Secret.
+3. Under **Account & Settings → Webhooks → Add New Webhook**:
+   - **Webhook URL:** `https://yourdomain.com/api/webhooks/razorpay`
+   - **Secret:** generate a strong random webhook secret → `RAZORPAY_WEBHOOK_SECRET`
+   - **Active Events:** `payment.captured`, `order.paid`, `payment.failed`, `refund.processed`, `payment.dispute.created`, `payment.dispute.lost`
+4. Verify your public policy pages (`/terms`, `/privacy`, `/refund-policy`, `/shipping-policy`, `/contact`) are live for Razorpay website review.
+5. Set in `.env`:
    ```env
-   YOUPI_API_URL=https://pay.yourdomain.in
-   YOUPI_MERCHANT_ID=<merchant-id>
-   YOUPI_API_KEY=<api-key>
-   YOUPI_WEBHOOK_SECRET=<webhook-secret>
-   YOUPI_ALLOW_OBSERVED_SUCCESS=false
+   PAYMENT_RAZORPAY_ENABLED=true
+   RAZORPAY_KEY_ID=rzp_live_<key_id>
+   RAZORPAY_KEY_SECRET=<key_secret>
+   RAZORPAY_WEBHOOK_SECRET=<webhook_secret>
    ```
-   > Keep `YOUPI_ALLOW_OBSERVED_SUCCESS=false` in production so memberships unlock **strictly** on bank-reconciled `RECONCILED` settlement webhooks.
 
 ---
 
@@ -273,8 +272,35 @@ Add to `crontab -e` on the OCI VM:
    - Check `https://yourdomain.com/api/health` returns `{"status":"ok","database":"connected","storageDriver":"s3","maintenanceMode":false,...}`
    - Test **Admin Settings → Maintenance Mode** briefly on/off and confirm it toggles cleanly without affecting `/admin` or `/api/webhooks/*`
 3. **End-to-End Smoke Tests:**
-   - Verify geo-pricing: India traffic (`CF-IPCountry: IN`) sees `₹` / **YouPI-PG**; international traffic sees `\$` / **Dodo Payments**
+   - Verify geo-pricing: India traffic (`CF-IPCountry: IN`) sees `₹` / **Razorpay**; international traffic sees `\$` / **Dodo Payments**
    - Verify **Google Sign-In** + **Email Registration** on `/login`
-   - Complete one real low-value or test-reconciled purchase on both **Dodo** and **YouPI-PG** and confirm confirmation email delivery + signed 5-minute full-resolution direct downloads in `/vault`
+   - Complete one test/live purchase on both **Dodo** and **Razorpay** and confirm confirmation email delivery + signed 5-minute full-resolution direct downloads in `/vault`
 4. **Policies & Support Inbox:**
-   - Confirm `SUPPORT_EMAIL` inbox receives mail and review `/terms`, `/privacy`, `/refund-policy`, `/licence`, and `/contact` under your business legal details.
+   - Confirm `SUPPORT_EMAIL` inbox receives mail and review `/terms`, `/privacy`, `/refund-policy`, `/shipping-policy`, `/licence`, and `/contact` under your business legal details.
+
+
+
+Part 2: Right After ~/deploy-citruslabs.sh Finishes
+
+Once https://citruslabs.co/api/health loads in your browser:
+
+Turn On Cloudflare Proxy (Enables Geo-Pricing + DDoS Protection):
+
+Go to Domains → citruslabs.co → DNS → Records.
+Edit @, www, and admin and toggle Proxy status ON (Orange Cloud / Proxied). (This turns on CF-IPCountry headers so India sees ₹/Razorpay and everyone else sees $/Dodo.)
+
+Lock SSL/TLS Mode:
+
+Go to SSL/TLS → Overview → set encryption mode to Full (strict).
+Under SSL/TLS → Edge Certificates, turn ON: Always Use HTTPS and Automatic HTTPS Rewrites.
+
+Add Cache Bypass Rules (Important for Auth, Checkout & Downloads):
+
+Go to Caching → Cache Rules → Create rule, name it Bypass Dynamic & Auth Routes:
+Match URI Path starts with /api/, OR /vault, OR /account, OR /checkout, OR /login, OR /ops-3f3b3406, OR Hostname equals admin.citruslabs.co.
+Set Cache eligibility to Bypass cache and deploy.
+
+Optional (Recommended): Lock admin.citruslabs.co with Zero Trust:
+
+In your left sidebar (visible in your screenshot), open Zero Trust → Access → Applications → Add an application → Self-hosted.
+Set domain admin.citruslabs.co and add an Allow policy for your personal email (One-time PIN or Google login). That puts an extra Cloudflare login wall in front of your admin panel.

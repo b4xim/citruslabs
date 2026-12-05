@@ -21,7 +21,7 @@ import { maintenanceJsonResponseIfActive } from "@/lib/settings";
 
 const CheckoutRequestSchema = z.object({
   tier: z.nativeEnum(MembershipTier),
-  provider: z.enum(["dodo", "youpi", "razorpay"]),
+  provider: z.enum(["dodo", "razorpay"]),
   currency: z.enum(["USD", "INR"]).optional(),
   email: z
     .string()
@@ -67,8 +67,8 @@ export async function POST(req: NextRequest) {
       return NextResponse.json(
         {
           error:
-            regionHint.suggestedMethod === "youpi"
-              ? "Only UPI (INR via YouPI-PG) is available in India."
+            regionHint.suggestedMethod === "razorpay"
+              ? "Only Indian checkout (INR via Razorpay) is available in India."
               : "Only international checkout (USD via Dodo Payments) is available in your region.",
         },
         { status: 400 }

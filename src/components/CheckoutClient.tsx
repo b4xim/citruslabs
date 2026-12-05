@@ -10,9 +10,43 @@ import type { TierPriceTable } from "@/lib/payments/pricing";
 interface CheckoutClientProps {
   prices: TierPriceTable;
   initialTier: MembershipTier;
-  initialMethod: "dodo" | "youpi";
+  initialMethod: "dodo" | "razorpay";
   initialEmail?: string;
   regionHintSource: string;
+}
+
+interface RazorpaySuccessResponse {
+  razorpay_payment_id: string;
+  razorpay_order_id: string;
+  razorpay_signature: string;
+}
+
+interface RazorpayCheckoutInstance {
+  open: () => void;
+  on?: (event: string, cb: () => void) => void;
+}
+
+function loadRazorpayScript(): Promise<boolean> {
+  if (typeof window === "undefined") return Promise.resolve(false);
+  if ((window as unknown as { Razorpay?: unknown }).Razorpay) {
+    return Promise.resolve(true);
+  }
+  return new Promise((resolve) => {
+    const existing = document.querySelector<HTMLScriptElement>(
+      'script[src="https://checkout.razorpay.com/v1/checkout.js"]'
+    );
+    if (existing) {
+      existing.addEventListener("load", () => resolve(true), { once: true });
+      existing.addEventListener("error", () => resolve(false), { once: true });
+      return;
+    }
+    const script = document.createElement("script");
+    script.src = "https://checkout.razorpay.com/v1/checkout.js";
+    script.async = true;
+    script.onload = () => resolve(true);
+    script.onerror = () => resolve(false);
+    document.body.appendChild(script);
+  });
 }
 
 export function CheckoutClient({
@@ -29,7 +63,7 @@ export function CheckoutClient({
   const [loading, setLoading] = useState(false);
   const [error, setError] = useState("");
 
-  const currency = method === "youpi" ? "INR" : "USD";
+  const currency = method === "razorpay" ? "INR" : "USD";
   const amountMinor = prices[tier][currency];
   const formattedPrice = formatCurrencyAmount(amountMinor, currency);
 
@@ -65,6 +99,85 @@ export function CheckoutClient({
       if (!res.ok) {
         setError(data.error ?? "Unable to start checkout.");
         setLoading(false);
+        return;
+      }
+
+      if (data.provider === "razorpay" && data.checkoutPayload?.razorpayOrderId) {
+        const loaded = await loadRazorpayScript();
+        const RazorpayCtor = (
+          window as unknown as {
+            Razorpay?: new (opts: Record<string, unknown>) => RazorpayCheckoutInstance;
+          }
+        ).Razorpay;
+
+        if (!loaded || !RazorpayCtor) {
+          setError(
+            "Unable to load Razorpay Checkout. Please disable any script blocker and try again."
+          );
+          setLoading(false);
+          return;
+        }
+
+        const payload = data.checkoutPayload as {
+          keyId: string;
+          razorpayOrderId: string;
+          amount: number;
+          currency: string;
+          prefillEmail?: string;
+        };
+
+        const rzp = new RazorpayCtor({
+          key: payload.keyId,
+          amount: payload.amount,
+          currency: payload.currency,
+          name: "CitrusLabs",
+          description: `CitrusLabs ${tier === MembershipTier.PRO ? "Pro Vault" : "Starter"}`,
+          order_id: payload.razorpayOrderId,
+          prefill: {
+            email: payload.prefillEmail ?? email,
+          },
+          theme: {
+            color: "#FF5416",
+          },
+          handler: async (rzpResponse: RazorpaySuccessResponse) => {
+            try {
+              const verifyRes = await fetch("/api/payments/razorpay/verify", {
+                method: "POST",
+                headers: { "Content-Type": "application/json" },
+                body: JSON.stringify({
+                  orderId: data.orderId,
+                  razorpay_payment_id: rzpResponse.razorpay_payment_id,
+                  razorpay_order_id: rzpResponse.razorpay_order_id,
+                  razorpay_signature: rzpResponse.razorpay_signature,
+                }),
+              });
+              if (!verifyRes.ok) {
+                const verifyErr = await verifyRes.json().catch(() => ({}));
+                setError(
+                  verifyErr.error ??
+                    "Payment signature verification failed. Please contact support with your Order ID if funds were debited."
+                );
+                setLoading(false);
+                return;
+              }
+            } catch {
+              // Fall back to success poller, which waits on server webhook.
+            }
+            window.location.href = `/checkout/success?orderId=${encodeURIComponent(
+              data.orderId
+            )}`;
+          },
+          modal: {
+            ondismiss: () => {
+              setLoading(false);
+            },
+          },
+        });
+        rzp.on?.("payment.failed", () => {
+          setError("Payment was declined or failed. Please try again.");
+          setLoading(false);
+        });
+        rzp.open();
         return;
       }
 
@@ -149,8 +262,8 @@ export function CheckoutClient({
                 Step 2 · Payment Method
               </p>
               <h2 className="mt-1 text-xl font-semibold tracking-tight text-white">
-                {method === "youpi"
-                  ? "Indian UPI Checkout (INR)"
+                {method === "razorpay"
+                  ? "Indian Checkout via Razorpay (INR)"
                   : "International Checkout (USD)"}
               </h2>
             </div>
@@ -162,21 +275,21 @@ export function CheckoutClient({
           </div>
 
           <div className="mt-4">
-            {method === "youpi" ? (
+            {method === "razorpay" ? (
               <div className="flex w-full items-start gap-3.5 rounded-2xl border border-[#FF5416] bg-[#FF5416]/10 p-4 text-left">
                 <Smartphone className="mt-0.5 h-5 w-5 shrink-0 text-[#FF5416]" />
                 <div className="flex-1">
                   <div className="flex items-center justify-between gap-2">
                     <span className="text-sm font-semibold text-white">
-                      UPI / India
+                      UPI, Cards, NetBanking &amp; Wallets (India)
                     </span>
                     <span className="rounded-full border border-white/15 px-2.5 py-0.5 text-[11px] font-medium text-neutral-200">
                       INR
                     </span>
                   </div>
                   <p className="mt-1 text-xs text-neutral-400">
-                    Direct UPI payment processed via our self-hosted Indian UPI
-                    gateway (YouPI-PG).
+                    Processed securely in INR by Razorpay (supports GPay, PhonePe,
+                    Paytm UPI, Indian Debit/Credit Cards, and NetBanking).
                   </p>
                 </div>
               </div>
@@ -261,7 +374,7 @@ export function CheckoutClient({
               <span>
                 {method === "dodo"
                   ? "Dodo Payments (MoR)"
-                  : "YouPI-PG (UPI India)"}
+                  : "Razorpay (UPI, Cards, NetBanking)"}
               </span>
             </div>
             <div className="flex justify-between text-base font-semibold text-white">

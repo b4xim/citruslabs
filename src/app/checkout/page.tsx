@@ -29,7 +29,7 @@ export default async function CheckoutPage({ searchParams }: CheckoutPageProps) 
       ? MembershipTier.STARTER
       : MembershipTier.PRO;
 
-  const initialMethod: "dodo" | "youpi" = hint.suggestedMethod;
+  const initialMethod: "dodo" | "razorpay" = hint.suggestedMethod;
 
   return (
     <main className="min-h-screen bg-[#0B0B0B] text-white">
@@ -42,8 +42,8 @@ export default async function CheckoutPage({ searchParams }: CheckoutPageProps) 
             Unlock CitrusLabs Membership
           </h1>
           <p className="mt-2 text-sm text-neutral-400">
-            {initialMethod === "youpi"
-              ? "Single one-time UPI payment in Indian Rupees (INR)."
+            {initialMethod === "razorpay"
+              ? "Single one-time payment in Indian Rupees (INR) via UPI, Cards, NetBanking, or Wallets."
               : "Single one-time payment in USD via international card or digital wallet."}
           </p>
         </div>

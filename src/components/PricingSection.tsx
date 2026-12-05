@@ -5,12 +5,12 @@ import type { TierPriceTable } from "@/lib/payments/pricing";
 
 interface PricingSectionProps {
   prices: TierPriceTable;
-  defaultMethod: "dodo" | "youpi";
+  defaultMethod: "dodo" | "razorpay";
 }
 
 export function PricingSection({ prices, defaultMethod }: PricingSectionProps) {
   const method = defaultMethod;
-  const currency = method === "youpi" ? "INR" : "USD";
+  const currency = method === "razorpay" ? "INR" : "USD";
 
   const starterFormatted = formatCurrencyAmount(
     prices.STARTER[currency],
@@ -31,10 +31,10 @@ export function PricingSection({ prices, defaultMethod }: PricingSectionProps) {
 
         {/* Automatic Region Payment & Currency Badge */}
         <div className="mt-7 inline-flex items-center gap-2 rounded-full border border-white/15 bg-[#141414] px-4 py-2 text-xs font-medium text-neutral-200">
-          {method === "youpi" ? (
+          {method === "razorpay" ? (
             <>
               <Smartphone className="h-3.5 w-3.5 text-[#FF5416]" />
-              <span>India Pricing · UPI (INR ₹)</span>
+              <span>India Pricing · UPI, Cards, NetBanking (INR ₹)</span>
             </>
           ) : (
             <>
@@ -193,7 +193,7 @@ export function PricingSection({ prices, defaultMethod }: PricingSectionProps) {
       <p className="mt-5 text-center text-xs text-neutral-500">
         {method === "dodo"
           ? "International purchases (USD) are processed by Dodo Payments as Merchant of Record."
-          : "Indian UPI purchases (INR) are processed directly via our self-hosted UPI payment gateway (YouPI-PG)."}
+          : "Indian purchases (INR) are processed securely via Razorpay (UPI, Cards, NetBanking, Wallets)."}
       </p>
     </section>
   );

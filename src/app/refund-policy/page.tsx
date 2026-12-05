@@ -34,15 +34,18 @@ export default function RefundPolicyPage() {
 
       <section className="space-y-2">
         <h2 className="text-base font-semibold text-white">
-          3. How Refunds Are Processed
+          3. How Refunds Are Processed &amp; Timelines
         </h2>
         <p>
-          For international orders paid in USD, refunds are processed through{" "}
-          <strong>Dodo Payments</strong> (our Merchant of Record; your card
-          statement may show Dodo Payments). For Indian UPI orders in INR,
-          refunds are verified against bank settlement records and returned to
-          the originating UPI account/VPA. Upon refund or chargeback dispute,
-          your associated membership entitlement may be revoked.
+          For Indian orders paid in INR via <strong>Razorpay</strong> (UPI,
+          Cards, NetBanking, or Wallets), approved refunds are issued directly
+          back to the originating payment method through Razorpay and typically
+          reflect within <strong>5–7 business days</strong> depending on your
+          bank. For international orders paid in USD, refunds are processed
+          through <strong>Dodo Payments</strong> (our Merchant of Record; your
+          statement may show Dodo Payments) within 5–10 business days. Upon
+          refund or chargeback dispute, the associated membership entitlement is
+          revoked.
         </p>
       </section>
 

@@ -6,11 +6,11 @@ import { buildOrderConfirmationEmail, formatCurrencyAmount } from "@/lib/email/t
 import { detectRegionPaymentHint } from "@/lib/payments/region-hint";
 
 describe("Region hint non-blocking payment method detection", () => {
-  it("suggests YouPI INR for Indian country header or Indian Accept-Language", () => {
+  it("suggests Razorpay INR for Indian country header or Indian Accept-Language", () => {
     expect(
       detectRegionPaymentHint(new Headers({ "cf-ipcountry": "IN" }))
     ).toEqual({
-      suggestedMethod: "youpi",
+      suggestedMethod: "razorpay",
       suggestedCurrency: "INR",
       source: "country_header",
     });
@@ -18,7 +18,7 @@ describe("Region hint non-blocking payment method detection", () => {
     expect(
       detectRegionPaymentHint(new Headers({ "accept-language": "en-IN,en;q=0.9" }))
     ).toEqual({
-      suggestedMethod: "youpi",
+      suggestedMethod: "razorpay",
       suggestedCurrency: "INR",
       source: "accept_language",
     });
@@ -41,7 +41,7 @@ describe("Region hint non-blocking payment method detection", () => {
   });
 
   it("rejects mismatched gateway/currency in POST /api/checkout based on region", async () => {
-    const usTryingYoupi = new NextRequest("https://citruslabs.example/api/checkout", {
+    const usTryingRazorpay = new NextRequest("https://citruslabs.example/api/checkout", {
       method: "POST",
       headers: {
         "cf-ipcountry": "US",
@@ -49,13 +49,13 @@ describe("Region hint non-blocking payment method detection", () => {
       },
       body: JSON.stringify({
         tier: "PRO",
-        provider: "youpi",
+        provider: "razorpay",
         currency: "INR",
         email: "buyer@example.com",
         digitalWaiverAccepted: true,
       }),
     });
-    const resUs = await checkoutPost(usTryingYoupi);
+    const resUs = await checkoutPost(usTryingRazorpay);
     expect(resUs.status).toBe(400);
     expect((await resUs.json()).error).toMatch(/Dodo Payments/i);
 
@@ -75,7 +75,7 @@ describe("Region hint non-blocking payment method detection", () => {
     });
     const resIn = await checkoutPost(inTryingDodo);
     expect(resIn.status).toBe(400);
-    expect((await resIn.json()).error).toMatch(/YouPI-PG/i);
+    expect((await resIn.json()).error).toMatch(/Razorpay/i);
   });
 });
 

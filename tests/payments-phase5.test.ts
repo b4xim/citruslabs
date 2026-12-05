@@ -7,13 +7,18 @@ import {
 } from "@prisma/client";
 import { NextRequest } from "next/server";
 import { describe, expect, it } from "vitest";
+import { POST as razorpayVerifyPost } from "@/app/api/payments/razorpay/verify/route";
 import { POST as razorpayWebhookPost } from "@/app/api/webhooks/razorpay/route";
+import { prisma } from "@/lib/db";
 import {
   ProviderDisabledError,
   RazorpayProvider,
   replayFailedWebhookEvent,
+  resetPaymentProviderRegistry,
+  verifyRazorpayCheckoutSignature,
   WebhookSignatureError,
 } from "@/lib/payments";
+import { vi } from "vitest";
 
 describe("Razorpay disabled stub and 404 route gating", () => {
   it("returns 404 from /api/webhooks/razorpay when PAYMENT_RAZORPAY_ENABLED is not true", async () => {
@@ -89,6 +94,93 @@ describe("Razorpay disabled stub and 404 route gating", () => {
         cancelUrl: "http://localhost/c",
       })
     ).rejects.toThrow(ProviderDisabledError);
+  });
+
+  it("verifies Razorpay Standard Checkout HMAC-SHA256 signature and rejects tampered signatures", async () => {
+    const keySecret = "test_secret_abc123";
+    const orderId = "order_rzp_123";
+    const paymentId = "pay_rzp_456";
+    const validSig = crypto
+      .createHmac("sha256", keySecret)
+      .update(`${orderId}|${paymentId}`, "utf8")
+      .digest("hex");
+
+    expect(() =>
+      verifyRazorpayCheckoutSignature({
+        razorpayOrderId: orderId,
+        razorpayPaymentId: paymentId,
+        razorpaySignature: validSig,
+        keySecret,
+      })
+    ).not.toThrow();
+
+    expect(() =>
+      verifyRazorpayCheckoutSignature({
+        razorpayOrderId: orderId,
+        razorpayPaymentId: paymentId,
+        razorpaySignature: "f".repeat(64),
+        keySecret,
+      })
+    ).toThrow(WebhookSignatureError);
+
+    const enabled = new RazorpayProvider({
+      enabled: true,
+      keyId: "rzp_test_123",
+      keySecret,
+    });
+    await expect(
+      enabled.createCheckout({
+        orderId: "o_small",
+        tier: MembershipTier.STARTER,
+        currency: "INR",
+        amount: 50,
+        customerEmail: "a@b.com",
+        successUrl: "http://localhost/s",
+        cancelUrl: "http://localhost/c",
+      })
+    ).rejects.toThrow(/100 paise/);
+
+    process.env.PAYMENT_RAZORPAY_ENABLED = "true";
+    process.env.RAZORPAY_KEY_ID = "rzp_test_123";
+    process.env.RAZORPAY_KEY_SECRET = keySecret;
+    resetPaymentProviderRegistry();
+
+    const findOrderSpy = vi.spyOn(prisma.order, "findUnique").mockResolvedValue({
+      id: "ord_rzp_db",
+      provider: PrismaPaymentProvider.RAZORPAY,
+      providerOrderId: orderId,
+      amount: 49900,
+      currency: "INR",
+      customerEmail: "buyer@example.com",
+    } as never);
+    const siteSettingsSpy = vi
+      .spyOn(prisma.siteSettings, "findUnique")
+      .mockResolvedValue({ maintenanceMode: false } as never);
+
+    try {
+      const badReq = new NextRequest(
+        "http://localhost:3000/api/payments/razorpay/verify",
+        {
+          method: "POST",
+          headers: { "content-type": "application/json" },
+          body: JSON.stringify({
+            orderId: "ord_rzp_db",
+            razorpay_order_id: orderId,
+            razorpay_payment_id: paymentId,
+            razorpay_signature: "0".repeat(64),
+          }),
+        }
+      );
+      const badRes = await razorpayVerifyPost(badReq);
+      expect(badRes.status).toBe(400);
+    } finally {
+      findOrderSpy.mockRestore();
+      siteSettingsSpy.mockRestore();
+      delete process.env.PAYMENT_RAZORPAY_ENABLED;
+      delete process.env.RAZORPAY_KEY_ID;
+      delete process.env.RAZORPAY_KEY_SECRET;
+      resetPaymentProviderRegistry();
+    }
   });
 });
 

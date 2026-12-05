@@ -35,6 +35,9 @@ export function Footer() {
           <Link href="/refund-policy" className="hover:text-white">
             Refund Policy
           </Link>
+          <Link href="/shipping-policy" className="hover:text-white">
+            Digital Delivery
+          </Link>
           <Link href="/licence" className="hover:text-white">
             Licence
           </Link>

@@ -143,7 +143,7 @@ Add to `crontab -e` on the OCI VM (runs daily at 03:15 UTC):
 - [ ] `NODE_ENV=production` and `APP_URL=https://yourdomain.com`.
 - [ ] OCI Object Storage private bucket verified **Private** (direct object URL returns 404/403; downloads only via 5–10 min presigned URLs).
 - [ ] `SMTP_PORT` is `587` or `465` (never `25`) or `EMAIL_PROVIDER=resend` configured with SPF/DKIM/DMARC.
-- [ ] `DODO_MODE=live` with live API keys, product IDs, and `whsec_` webhook secret; `YOUPI_ALLOW_OBSERVED_SUCCESS=false` (unless deliberately opted in); `PAYMENT_RAZORPAY_ENABLED=false`.
+- [ ] `DODO_MODE=live` with live API keys, product IDs, and `whsec_` webhook secret; `PAYMENT_RAZORPAY_ENABLED=true` with live Razorpay keys & webhook secret.
 - [ ] Legal template pages (`/terms`, `/privacy`, `/refund-policy`, `/licence`, `/contact`) and EU consent wording reviewed with legal counsel.
 - [ ] Public host returns `404` for `/admin` and `/api/admin/*`.
 - [ ] Admin login verified with `ADMIN_USERNAME` + `ADMIN_PASSWORD` + TOTP authenticator + offline recovery codes saved.
