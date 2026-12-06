@@ -82,6 +82,7 @@ describe("Admin wallpaper upload validation & ingestion", () => {
     fd.append("orientation", "AUTO");
     fd.append("format", "png");
     fd.append("published", "false");
+    fd.append("mobileOnly", "true");
 
     const parsed = await parseWallpaperMultipart(fd);
     expect(parsed.title).toBe("Amber Canyon Study");
@@ -91,6 +92,7 @@ describe("Admin wallpaper upload validation & ingestion", () => {
     expect(parsed.orientation).toBeUndefined();
     expect(parsed.format).toBe("png");
     expect(parsed.published).toBe(false);
+    expect(parsed.mobileOnly).toBe(true);
     expect(parsed.fileBuffer).toBeNull();
   });
 
@@ -179,6 +181,35 @@ describe("Admin wallpaper upload validation & ingestion", () => {
     expect(preview.sizeBytes).toBeGreaterThan(0);
     expect(thumb.sizeBytes).toBeGreaterThan(0);
     expect(privateMaster.sizeBytes).toBeGreaterThan(0);
+
+    const mobileWpUpsert = vi.fn(async () => ({ id: "wp_mobile" }));
+    const mobileFileUpsert = vi.fn(async () => ({}));
+    const mobilePrisma = {
+      wallpaper: { findUnique: vi.fn(async () => null) },
+      category: { upsert: vi.fn(async () => ({ id: "cat_1" })) },
+      tag: { upsert: vi.fn(async () => ({ id: "tag_1" })) },
+      $transaction: async (fn: (tx: unknown) => Promise<unknown>) =>
+        fn({
+          wallpaper: { upsert: mobileWpUpsert, update: mobileWpUpsert },
+          wallpaperTag: { deleteMany: vi.fn(), createMany: vi.fn() },
+          wallpaperFile: { upsert: mobileFileUpsert },
+        }),
+    } as never;
+
+    const mobileResult = await ingestWallpaperAsset({
+      prisma: mobilePrisma,
+      storage,
+      sourceBuffer: imgBuf,
+      title: "Midnight Lockscreen Tide",
+      categoryName: "Coastal & Maritime",
+      tags: ["mobile"],
+      tierRequired: "FREE",
+      mobileOnly: true,
+      format: "jpg",
+      published: true,
+    });
+    expect(mobileResult.variantCount).toBe(2);
+    expect(mobileFileUpsert).toHaveBeenCalledTimes(2);
   });
 
   it("deletes a wallpaper, removes its stored files, and strips homepage showcase pins", async () => {

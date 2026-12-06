@@ -14,6 +14,7 @@ export interface EditableWallpaperRow {
   tierRequired: "FREE" | "STARTER" | "PRO";
   orientation: "LANDSCAPE" | "ULTRAWIDE" | "PORTRAIT" | "SQUARE";
   published: boolean;
+  mobileOnly?: boolean;
   thumbnailUrl: string | null;
 }
 
@@ -68,6 +69,9 @@ export function AdminWallpaperFormButton({
   const [published, setPublished] = useState<boolean>(
     initial?.published ?? true
   );
+  const [mobileOnly, setMobileOnly] = useState<boolean>(
+    initial?.mobileOnly ?? false
+  );
   const [file, setFile] = useState<File | null>(null);
   const [previewObjectUrl, setPreviewObjectUrl] = useState<string | null>(null);
   const [loading, setLoading] = useState(false);
@@ -99,6 +103,7 @@ export function AdminWallpaperFormButton({
     );
     setFormat("jpg");
     setPublished(initial?.published ?? true);
+    setMobileOnly(initial?.mobileOnly ?? false);
     setFile(null);
     if (previewObjectUrl) {
       URL.revokeObjectURL(previewObjectUrl);
@@ -174,6 +179,7 @@ export function AdminWallpaperFormButton({
       formData.append("orientation", orientation);
       formData.append("format", format);
       formData.append("published", String(published));
+      formData.append("mobileOnly", String(mobileOnly));
       if (file) {
         formData.append("file", file);
       }
@@ -507,16 +513,39 @@ export function AdminWallpaperFormButton({
                 )}
               </div>
 
-              {/* Published toggle */}
-              <label className="flex items-center gap-2.5 text-xs text-neutral-300">
-                <input
-                  type="checkbox"
-                  checked={published}
-                  onChange={(e) => setPublished(e.target.checked)}
-                  className="h-4 w-4 rounded border-white/20 bg-[#0B0B0B] accent-[#FF5416]"
-                />
-                Published in public gallery &amp; member vault
-              </label>
+              {/* Published & Mobile Only toggles */}
+              <div className="space-y-2.5">
+                <label className="flex items-center gap-2.5 text-xs text-neutral-300">
+                  <input
+                    type="checkbox"
+                    checked={published}
+                    onChange={(e) => setPublished(e.target.checked)}
+                    className="h-4 w-4 rounded border-white/20 bg-[#0B0B0B] accent-[#FF5416]"
+                  />
+                  Published in public gallery &amp; member vault
+                </label>
+
+                <label className="flex items-center gap-2.5 text-xs text-neutral-300">
+                  <input
+                    type="checkbox"
+                    checked={mobileOnly}
+                    onChange={(e) => {
+                      const next = e.target.checked;
+                      setMobileOnly(next);
+                      if (next && orientation === "AUTO") {
+                        setOrientation("PORTRAIT");
+                      }
+                    }}
+                    className="h-4 w-4 rounded border-white/20 bg-[#0B0B0B] accent-[#FF5416]"
+                  />
+                  <span>
+                    Mobile Only{" "}
+                    <span className="text-neutral-500">
+                      (features in Mobile section &amp; generates Phone 4K 9:16 + Lock Screen sizes only)
+                    </span>
+                  </span>
+                </label>
+              </div>
 
               {error && (
                 <p className="rounded-xl border border-red-500/30 bg-red-500/10 p-3 text-xs text-red-300">
@@ -541,7 +570,9 @@ export function AdminWallpaperFormButton({
                   {loading && <Loader2 className="h-3.5 w-3.5 animate-spin" />}
                   {loading
                     ? file
-                      ? "Processing 5 variants..."
+                      ? mobileOnly
+                        ? "Processing 2 mobile variants..."
+                        : "Processing 5 variants..."
                       : "Saving..."
                     : mode === "create"
                     ? "Upload & Publish"

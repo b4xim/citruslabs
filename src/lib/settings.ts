@@ -154,3 +154,14 @@ export function resolveFreeSampleWallpapers<T extends { tierRequired: string }>(
     .filter((wp) => wp.tierRequired === "FREE")
     .slice(0, maxItems);
 }
+
+/**
+ * Selects strictly mobile-only published wallpapers for the dedicated Mobile homepage showcase.
+ */
+export function resolveMobileWallpapers<T extends { mobileOnly: boolean }>(
+  wallpapers: T[],
+  maxItems = 6
+): T[] {
+  if (maxItems <= 0) return [];
+  return wallpapers.filter((wp) => wp.mobileOnly).slice(0, maxItems);
+}

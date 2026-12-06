@@ -2,7 +2,7 @@
 
 import { useRouter, useSearchParams } from "next/navigation";
 import { useState } from "react";
-import { Search, X } from "lucide-react";
+import { Search, Smartphone, X } from "lucide-react";
 import { ColorFamily, Orientation, WallpaperTier } from "@prisma/client";
 import { COLOR_FAMILY_META } from "@/lib/constants";
 
@@ -14,13 +14,19 @@ interface CategoryOption {
 
 interface GalleryFiltersProps {
   categories: CategoryOption[];
+  basePath?: string;
+  hideMobileFilter?: boolean;
 }
 
 const COLOR_OPTIONS = Object.entries(COLOR_FAMILY_META) as Array<
   [ColorFamily, { label: string; swatch: string }]
 >;
 
-export function GalleryFilters({ categories }: GalleryFiltersProps) {
+export function GalleryFilters({
+  categories,
+  basePath = "/gallery",
+  hideMobileFilter = false,
+}: GalleryFiltersProps) {
   const router = useRouter();
   const searchParams = useSearchParams();
 
@@ -31,6 +37,7 @@ export function GalleryFilters({ categories }: GalleryFiltersProps) {
   const activeTier = searchParams.get("tier") ?? "";
   const activeOrientation = searchParams.get("orientation") ?? "";
   const activeSort = searchParams.get("sort") ?? "newest";
+  const mobileOnly = searchParams.get("mobile") === "1";
 
   function updateParam(key: string, value: string) {
     const params = new URLSearchParams(searchParams.toString());
@@ -40,12 +47,12 @@ export function GalleryFilters({ categories }: GalleryFiltersProps) {
       params.delete(key);
     }
     const qs = params.toString();
-    router.push(qs ? `/gallery?${qs}` : "/gallery");
+    router.push(qs ? `${basePath}?${qs}` : basePath);
   }
 
   function clearAll() {
     setSearchInput("");
-    router.push("/gallery");
+    router.push(basePath);
   }
 
   function handleSearchSubmit(e: React.FormEvent) {
@@ -58,6 +65,7 @@ export function GalleryFilters({ categories }: GalleryFiltersProps) {
       activeColor ||
       activeTier ||
       activeOrientation ||
+      (!hideMobileFilter && mobileOnly) ||
       searchParams.get("q")
   );
 
@@ -134,9 +142,23 @@ export function GalleryFilters({ categories }: GalleryFiltersProps) {
         </div>
       </div>
 
-      {/* Colour Family Swatches */}
+      {/* Colour Family Swatches & Mobile Edition Filter */}
       <div className="flex flex-wrap items-center justify-between gap-3 border-t border-white/[0.06] pt-4">
         <div className="flex flex-wrap items-center gap-2">
+          {!hideMobileFilter && (
+            <button
+              type="button"
+              onClick={() => updateParam("mobile", mobileOnly ? "" : "1")}
+              className={`inline-flex items-center gap-1.5 rounded-full border px-3 py-1 text-xs font-medium transition-all ${
+                mobileOnly
+                  ? "border-[#FF5416] bg-[#FF5416] text-white"
+                  : "border-white/10 bg-[#0B0B0B] text-neutral-300 hover:border-white/25 hover:text-white"
+              }`}
+            >
+              <Smartphone className="h-3 w-3" />
+              <span>Mobile Only</span>
+            </button>
+          )}
           <span className="mr-1 text-xs font-medium text-neutral-400">
             Colour:
           </span>

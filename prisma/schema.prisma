@@ -248,6 +248,7 @@ model Wallpaper {
   thumbnailKey   String?       @map("thumbnail_key")
   sourceChecksum String?       @map("source_checksum")
   published      Boolean       @default(true)
+  mobileOnly     Boolean       @default(false) @map("mobile_only")
   createdAt      DateTime      @default(now()) @map("created_at")
   updatedAt      DateTime      @updatedAt @map("updated_at")
 
@@ -257,6 +258,7 @@ model Wallpaper {
   favourites Favourite[]
 
   @@index([published, tierRequired, createdAt])
+  @@index([mobileOnly, published, createdAt])
   @@index([categoryId, colorFamily, orientation])
   @@map("wallpapers")
 }

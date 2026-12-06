@@ -43,6 +43,18 @@ export const DEVICE_VARIANT_SPECS: DeviceVariantSpec[] = [
   },
 ];
 
+export const MOBILE_DEVICE_TYPES = new Set<DeviceType>([
+  DeviceType.PHONE_9_16,
+  DeviceType.LOCK_SCREEN,
+]);
+
+export function getDeviceSpecsForTarget(mobileOnly: boolean): DeviceVariantSpec[] {
+  if (!mobileOnly) return DEVICE_VARIANT_SPECS;
+  return DEVICE_VARIANT_SPECS.filter((spec) =>
+    MOBILE_DEVICE_TYPES.has(spec.deviceType)
+  );
+}
+
 export interface GeneratedVariant {
   deviceType: DeviceType;
   width: number;

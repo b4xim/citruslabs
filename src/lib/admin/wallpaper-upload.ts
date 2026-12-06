@@ -52,6 +52,11 @@ const WallpaperFieldsSchema = z.object({
     .optional()
     .default("true")
     .transform((v) => v !== "false" && v !== "0"),
+  mobileOnly: z
+    .string()
+    .optional()
+    .default("false")
+    .transform((v) => v === "true" || v === "1"),
 });
 
 export interface ParsedWallpaperForm {
@@ -64,6 +69,7 @@ export interface ParsedWallpaperForm {
   orientation?: Orientation;
   format: OutputFormat;
   published: boolean;
+  mobileOnly: boolean;
   fileBuffer: Buffer | null;
 }
 
@@ -85,6 +91,7 @@ export async function parseWallpaperMultipart(
     orientation: getString("orientation") || "AUTO",
     format: getString("format") || "jpg",
     published: getString("published") || "true",
+    mobileOnly: getString("mobileOnly") || "false",
   });
 
   if (!parsed.success) {
@@ -118,6 +125,7 @@ export async function parseWallpaperMultipart(
         : (parsed.data.orientation as Orientation),
     format: parsed.data.format,
     published: parsed.data.published,
+    mobileOnly: parsed.data.mobileOnly,
     fileBuffer,
   };
 }

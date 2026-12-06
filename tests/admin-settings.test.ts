@@ -17,6 +17,7 @@ import { prisma } from "@/lib/db";
 import {
   resolveFreeSampleWallpapers,
   resolveHomepageShowcase,
+  resolveMobileWallpapers,
 } from "@/lib/settings";
 
 vi.mock("next/headers", () => ({
@@ -198,6 +199,17 @@ describe("Admin settings passwords, RBAC, and maintenance mode", () => {
       "f1",
       "f2",
     ]);
+
+    expect(
+      resolveMobileWallpapers(
+        [
+          { id: "d1", mobileOnly: false },
+          { id: "m1", mobileOnly: true },
+          { id: "m2", mobileOnly: true },
+        ],
+        6
+      ).map((w) => w.id)
+    ).toEqual(["m1", "m2"]);
   });
 
   it("protects /api/admin/settings/homepage and validates pinned wallpaper IDs", async () => {

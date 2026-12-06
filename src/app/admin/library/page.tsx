@@ -21,7 +21,7 @@ function formatBytes(bytes: number): string {
 export default async function AdminLibraryPage({
   searchParams,
 }: {
-  searchParams: Promise<{ q?: string; tier?: string; page?: string }>;
+  searchParams: Promise<{ q?: string; tier?: string; mobile?: string; page?: string }>;
 }) {
   const admin = await requireVerifiedAdminPage();
   const uiBase = getAdminUiBasePath();
@@ -30,6 +30,7 @@ export default async function AdminLibraryPage({
   const page = Math.max(1, Number(sp.page ?? 1) || 1);
   const q = sp.q?.trim() ?? "";
   const tierFilter = sp.tier?.toUpperCase() || "";
+  const mobileFilter = sp.mobile === "1";
   const storage = getStorageDriver();
 
   const [rows, totalCountRows, storageTotal, allCategories, allTags] =
@@ -41,6 +42,7 @@ export default async function AdminLibraryPage({
           slug: string;
           description: string | null;
           published: boolean;
+          mobile_only: boolean;
           tier_required: "FREE" | "STARTER" | "PRO";
           orientation: "LANDSCAPE" | "ULTRAWIDE" | "PORTRAIT" | "SQUARE";
           color_family: string;
@@ -57,6 +59,7 @@ export default async function AdminLibraryPage({
           w."slug",
           w."description",
           w."published",
+          w."mobile_only",
           w."tier_required"::text AS tier_required,
           w."orientation"::text AS orientation,
           w."color_family"::text AS color_family,
@@ -85,6 +88,7 @@ export default async function AdminLibraryPage({
         ) d_agg ON d_agg."wallpaper_id" = w."id"
         WHERE (${q} = '' OR w."title" ILIKE '%' || ${q} || '%' OR w."slug" ILIKE '%' || ${q} || '%')
           AND (${tierFilter} = '' OR w."tier_required"::text = ${tierFilter})
+          AND (${mobileFilter} = false OR w."mobile_only" = true)
         GROUP BY w."id", c."name", f_agg."storage_bytes", d_agg."download_count"
         ORDER BY w."created_at" DESC
         LIMIT ${PAGE_SIZE} OFFSET ${(page - 1) * PAGE_SIZE}
@@ -94,6 +98,7 @@ export default async function AdminLibraryPage({
         FROM "wallpapers" w
         WHERE (${q} = '' OR w."title" ILIKE '%' || ${q} || '%' OR w."slug" ILIKE '%' || ${q} || '%')
           AND (${tierFilter} = '' OR w."tier_required"::text = ${tierFilter})
+          AND (${mobileFilter} = false OR w."mobile_only" = true)
       `,
       prisma.wallpaperFile.aggregate({
         _sum: { sizeBytes: true },
@@ -145,7 +150,7 @@ export default async function AdminLibraryPage({
       <div className="flex flex-col gap-3 rounded-2xl border border-white/[0.08] bg-[#141414] p-4 lg:flex-row lg:items-center lg:justify-between">
         <form
           method="GET"
-          className="grid flex-1 gap-3 sm:grid-cols-4"
+          className="grid flex-1 gap-3 sm:grid-cols-5"
         >
           <input
             type="search"
@@ -163,6 +168,14 @@ export default async function AdminLibraryPage({
             <option value="FREE">Free Sample</option>
             <option value="STARTER">Starter</option>
             <option value="PRO">Pro</option>
+          </select>
+          <select
+            name="mobile"
+            defaultValue={mobileFilter ? "1" : ""}
+            className="h-10 rounded-xl border border-white/10 bg-[#0B0B0B] px-3 text-xs text-white"
+          >
+            <option value="">All Editions</option>
+            <option value="1">Mobile Only</option>
           </select>
           <button
             type="submit"
@@ -221,7 +234,14 @@ export default async function AdminLibraryPage({
                           )}
                         </div>
                         <div>
-                          <p className="font-medium text-white">{r.title}</p>
+                          <div className="flex items-center gap-2">
+                            <p className="font-medium text-white">{r.title}</p>
+                            {r.mobile_only && (
+                              <span className="rounded-full border border-[#FF5416]/40 bg-[#FF5416]/15 px-2 py-0.5 text-[10px] font-medium text-[#FFB396]">
+                                Mobile
+                              </span>
+                            )}
+                          </div>
                           <p className="text-[11px] text-neutral-500">
                             /{r.slug}
                           </p>
@@ -261,6 +281,7 @@ export default async function AdminLibraryPage({
                             tierRequired: r.tier_required,
                             orientation: r.orientation,
                             published: r.published,
+                            mobileOnly: r.mobile_only,
                             thumbnailUrl: thumbUrl,
                           }}
                         />

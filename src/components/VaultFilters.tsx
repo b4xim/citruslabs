@@ -2,7 +2,7 @@
 
 import { useRouter, useSearchParams } from "next/navigation";
 import { useState } from "react";
-import { Heart, Search, X } from "lucide-react";
+import { Heart, Search, Smartphone, X } from "lucide-react";
 import { ColorFamily, DeviceType, Orientation } from "@prisma/client";
 import { COLOR_FAMILY_META, DEVICE_LABELS } from "@/lib/constants";
 
@@ -31,6 +31,7 @@ export function VaultFilters({ categories }: { categories: CategoryOption[] }) {
   const activeOrientation = searchParams.get("orientation") ?? "";
   const activeSort = searchParams.get("sort") ?? "newest";
   const favOnly = searchParams.get("fav") === "1";
+  const mobileOnly = searchParams.get("mobile") === "1";
 
   function updateParam(key: string, value: string) {
     const params = new URLSearchParams(searchParams.toString());
@@ -56,6 +57,7 @@ export function VaultFilters({ categories }: { categories: CategoryOption[] }) {
       activeDevice ||
       activeOrientation ||
       favOnly ||
+      mobileOnly ||
       searchParams.get("q")
   );
 
@@ -147,6 +149,19 @@ export function VaultFilters({ categories }: { categories: CategoryOption[] }) {
           >
             <Heart className={`h-3 w-3 ${favOnly ? "fill-current" : ""}`} />
             <span>Favourites</span>
+          </button>
+
+          <button
+            type="button"
+            onClick={() => updateParam("mobile", mobileOnly ? "" : "1")}
+            className={`inline-flex items-center gap-1.5 rounded-full border px-3 py-1 text-xs transition-all ${
+              mobileOnly
+                ? "border-[#FF5416] bg-[#FF5416] text-white"
+                : "border-white/10 bg-[#0B0B0B] text-neutral-300 hover:border-white/25"
+            }`}
+          >
+            <Smartphone className="h-3 w-3" />
+            <span>Mobile Only</span>
           </button>
 
           {COLOR_OPTIONS.map(([key, meta]) => {

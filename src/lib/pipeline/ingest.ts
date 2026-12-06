@@ -9,8 +9,8 @@ import { StorageDriver } from "../storage";
 import { extractDominantColor } from "./color";
 import { slugify } from "./csv";
 import {
-  DEVICE_VARIANT_SPECS,
   generateDeviceVariant,
+  getDeviceSpecsForTarget,
   inferSourceOrientation,
   OutputFormat,
 } from "./variants";
@@ -33,6 +33,7 @@ export interface IngestWallpaperInput {
   orientation?: Orientation;
   format?: OutputFormat;
   published?: boolean;
+  mobileOnly?: boolean;
   force?: boolean;
   dryRun?: boolean;
   /** If true, reject when slug already exists and existingId is not provided */
@@ -64,10 +65,13 @@ export async function ingestWallpaperAsset(
     description,
     format = "jpg",
     published = true,
+    mobileOnly = false,
     force = false,
     dryRun = false,
     failIfExists = false,
   } = input;
+
+  const targetSpecs = getDeviceSpecsForTarget(mobileOnly);
 
   const wpSlug = slugify(input.slug?.trim() || title);
   if (!wpSlug) {
@@ -138,7 +142,7 @@ export async function ingestWallpaperAsset(
 
   const hasAllVariants =
     Boolean(existing) &&
-    (existing?.files.length ?? 0) >= DEVICE_VARIANT_SPECS.length;
+    (existing?.files.length ?? 0) === targetSpecs.length;
 
   if (
     !force &&
@@ -156,6 +160,7 @@ export async function ingestWallpaperAsset(
             categoryId: category.id,
             tierRequired,
             published,
+            mobileOnly,
           },
         });
         await tx.wallpaperTag.deleteMany({
@@ -198,7 +203,7 @@ export async function ingestWallpaperAsset(
   const thumbnailKey = `thumbnails/${wpSlug}-thumb.webp`;
 
   const variants = await Promise.all(
-    DEVICE_VARIANT_SPECS.map((spec) =>
+    targetSpecs.map((spec) =>
       generateDeviceVariant(sourceBuffer, spec, format)
     )
   );
@@ -252,6 +257,7 @@ export async function ingestWallpaperAsset(
       thumbnailKey,
       sourceChecksum,
       published,
+      mobileOnly,
     };
 
     const wp = input.wallpaperId
@@ -271,6 +277,24 @@ export async function ingestWallpaperAsset(
         data: tagIds.map((tagId) => ({ wallpaperId: wp.id, tagId })),
         skipDuplicates: true,
       });
+    }
+
+    const activeDeviceTypes = variants.map((v) => v.deviceType);
+    if (existing) {
+      const obsoleteFiles = existing.files.filter(
+        (f) => !activeDeviceTypes.includes(f.deviceType)
+      );
+      if (obsoleteFiles.length > 0 && tx.wallpaperFile.deleteMany) {
+        await tx.wallpaperFile.deleteMany({
+          where: {
+            wallpaperId: wp.id,
+            deviceType: { notIn: activeDeviceTypes },
+          },
+        });
+        await Promise.allSettled(
+          obsoleteFiles.map((f) => storage.deleteObject("private", f.storageKey))
+        );
+      }
     }
 
     for (const v of variants) {
@@ -369,6 +393,7 @@ export async function updateWallpaperMetadata(params: {
   description?: string | null;
   orientation?: Orientation;
   published: boolean;
+  mobileOnly?: boolean;
 }) {
   const {
     prisma,
@@ -380,11 +405,12 @@ export async function updateWallpaperMetadata(params: {
     description,
     orientation,
     published,
+    mobileOnly,
   } = params;
 
   const existing = await prisma.wallpaper.findUnique({
     where: { id: wallpaperId },
-    select: { id: true, slug: true, orientation: true },
+    select: { id: true, slug: true, orientation: true, mobileOnly: true },
   });
   if (!existing) return null;
 
@@ -440,12 +466,14 @@ export async function updateWallpaperMetadata(params: {
         tierRequired,
         orientation: orientation ?? existing.orientation,
         published,
+        mobileOnly: mobileOnly ?? existing.mobileOnly,
       },
       select: {
         id: true,
         slug: true,
         title: true,
         published: true,
+        mobileOnly: true,
         tierRequired: true,
       },
     });

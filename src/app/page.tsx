@@ -1,6 +1,6 @@
 import { headers } from "next/headers";
 import Link from "next/link";
-import { Lock } from "lucide-react";
+import { Lock, Smartphone } from "lucide-react";
 import { Footer } from "@/components/Footer";
 import { Navbar } from "@/components/Navbar";
 import { PillButton } from "@/components/PillButton";
@@ -15,6 +15,7 @@ import {
   getHomepageMediaSettings,
   resolveFreeSampleWallpapers,
   resolveHomepageShowcase,
+  resolveMobileWallpapers,
 } from "@/lib/settings";
 
 export const dynamic = "force-dynamic";
@@ -122,6 +123,7 @@ export default async function HomePage() {
           href: `/gallery/${wp.slug}`,
           title: wp.title,
           category: wp.category.name,
+          variantCount: wp.variants.length || 5,
           image:
             wp.previewUrl ??
             wp.thumbnailUrl ??
@@ -132,8 +134,40 @@ export default async function HomePage() {
           href: "/gallery",
           title: item.title,
           category: item.category,
+          variantCount: 5,
           image: item.image,
         }));
+
+  const mobileItems = resolveMobileWallpapers(dbWallpapers, 6).map(
+    (wp, idx) => ({
+      key: wp.id,
+      href: `/gallery/${wp.slug}`,
+      title: wp.title,
+      category: wp.category.name,
+      tierLabel:
+        wp.tierRequired === "FREE"
+          ? "Free"
+          : wp.tierRequired === "STARTER"
+            ? "Starter"
+            : "Pro",
+      image:
+        wp.previewUrl ??
+        wp.thumbnailUrl ??
+        FALLBACK_SHOWCASE[idx % FALLBACK_SHOWCASE.length].image,
+    })
+  );
+  const mobileGridClass =
+    mobileItems.length === 1
+      ? "mx-auto max-w-[240px] grid-cols-1"
+      : mobileItems.length === 2
+        ? "mx-auto max-w-lg grid-cols-2"
+        : mobileItems.length === 3
+          ? "mx-auto max-w-3xl grid-cols-2 sm:grid-cols-3"
+          : mobileItems.length === 4
+            ? "mx-auto max-w-5xl grid-cols-2 sm:grid-cols-4"
+            : mobileItems.length === 5
+              ? "grid-cols-2 sm:grid-cols-3 lg:grid-cols-5"
+              : "grid-cols-2 sm:grid-cols-3 lg:grid-cols-6";
 
   const pickedFreeWallpapers = resolveFreeSampleWallpapers(dbWallpapers, 6);
   const freeSampleItems = pickedFreeWallpapers.map((wp, idx) => ({
@@ -348,12 +382,77 @@ export default async function HomePage() {
                   </h3>
                 </div>
                 <span className="rounded-full border border-white/15 bg-black/50 px-3 py-1 text-[11px] font-medium text-neutral-200 backdrop-blur-md">
-                  5 Sizes
+                  {item.variantCount} Sizes
                 </span>
               </div>
             </Link>
           ))}
         </div>
+      </section>
+
+      {/* DEDICATED MOBILE WALLPAPERS SECTION */}
+      <section className="mx-auto max-w-6xl px-6 pt-28 sm:pt-32 lg:max-w-[1800px] lg:px-12 xl:px-16">
+        <div className="flex flex-col justify-between gap-6 md:flex-row md:items-end">
+          <div>
+            <p className="inline-flex items-center gap-1.5 text-xs font-medium text-[#FF5A1F]">
+              <Smartphone className="h-3.5 w-3.5" />
+              Phone &amp; Lock Screen Editions
+            </p>
+            <h2 className="mt-3 text-4xl font-semibold leading-[1.06] tracking-[-0.03em] text-white sm:text-5xl">
+              Crafted for Vertical Displays
+            </h2>
+            <p className="mt-3 max-w-xl text-sm leading-relaxed text-neutral-400">
+              Mobile-only 9:16 artworks composed specifically for Phone 4K and
+              iOS/Android lock screens — included across Free, Starter, and Pro
+              Vault tiers.
+            </p>
+          </div>
+          <div className="shrink-0">
+            <PillButton href="/mobile" variant="orange">
+              Browse Mobile Wallpapers
+            </PillButton>
+          </div>
+        </div>
+
+        {mobileItems.length > 0 ? (
+          <div className={`mt-10 grid gap-4 ${mobileGridClass}`}>
+            {mobileItems.map((item) => (
+              <Link
+                key={item.key}
+                href={item.href}
+                className="group relative aspect-[9/16] overflow-hidden rounded-[26px] border border-white/[0.1] bg-[#151515] transition-all duration-300 hover:-translate-y-1 hover:border-[#FF5416]/60"
+              >
+                <img
+                  src={item.image}
+                  alt={item.title}
+                  className="h-full w-full object-cover transition-transform duration-500 group-hover:scale-105"
+                />
+                <div className="absolute inset-0 bg-gradient-to-t from-black/85 via-black/10 to-black/25" />
+                <span className="absolute left-3 top-3 rounded-full border border-white/15 bg-black/60 px-2.5 py-0.5 text-[10px] font-medium text-neutral-200 backdrop-blur-md">
+                  {item.tierLabel}
+                </span>
+                <div className="absolute bottom-3.5 left-3.5 right-3.5">
+                  <p className="truncate text-[10px] font-medium text-[#FF7038]">
+                    {item.category}
+                  </p>
+                  <h3 className="mt-0.5 truncate text-sm font-semibold text-white">
+                    {item.title}
+                  </h3>
+                </div>
+              </Link>
+            ))}
+          </div>
+        ) : (
+          <div className="mt-10 rounded-[24px] border border-dashed border-white/15 bg-[#141414] p-10 text-center text-sm text-neutral-400">
+            <p className="font-medium text-white">
+              Dedicated Mobile Editions Coming Soon
+            </p>
+            <p className="mt-1 text-xs text-neutral-400">
+              Meanwhile, you can still download Phone 4K &amp; Lock Screen crops
+              for any artwork in the gallery.
+            </p>
+          </div>
+        )}
       </section>
 
       {/* FREE SAMPLE PACK EMAIL SIGNUP */}

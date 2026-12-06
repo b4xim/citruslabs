@@ -51,6 +51,7 @@ export async function POST(req: NextRequest) {
       orientation: fields.orientation,
       format: fields.format,
       published: fields.published,
+      mobileOnly: fields.mobileOnly,
       force: true,
       failIfExists: true,
     });
@@ -65,6 +66,7 @@ export async function POST(req: NextRequest) {
         categoryName: fields.categoryName,
         format: fields.format,
         published: fields.published,
+        mobileOnly: fields.mobileOnly,
         variantCount: result.variantCount,
       },
       ip: getClientIp(req),

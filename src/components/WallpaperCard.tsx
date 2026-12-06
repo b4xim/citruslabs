@@ -1,9 +1,10 @@
 import Link from "next/link";
-import { Lock, Sparkles } from "lucide-react";
+import { Lock, Smartphone, Sparkles } from "lucide-react";
 import { PublicWallpaperSummary } from "@/lib/catalog";
 
 interface WallpaperCardProps {
   wallpaper: PublicWallpaperSummary;
+  aspect?: "landscape" | "portrait";
 }
 
 const TIER_BADGE: Record<
@@ -27,16 +28,26 @@ const TIER_BADGE: Record<
   },
 };
 
-export function WallpaperCard({ wallpaper }: WallpaperCardProps) {
+export function WallpaperCard({
+  wallpaper,
+  aspect = "landscape",
+}: WallpaperCardProps) {
   const badge = TIER_BADGE[wallpaper.tierRequired];
-  const imgSrc = wallpaper.thumbnailUrl ?? wallpaper.previewUrl;
+  const imgSrc =
+    aspect === "portrait"
+      ? (wallpaper.previewUrl ?? wallpaper.thumbnailUrl)
+      : (wallpaper.thumbnailUrl ?? wallpaper.previewUrl);
 
   return (
     <Link
       href={`/gallery/${wallpaper.slug}`}
       className="group flex flex-col overflow-hidden rounded-[22px] border border-white/[0.08] bg-[#151515] transition-all duration-300 hover:-translate-y-1 hover:border-white/20"
     >
-      <div className="relative aspect-[4/3] w-full overflow-hidden bg-[#101010]">
+      <div
+        className={`relative w-full overflow-hidden bg-[#101010] ${
+          aspect === "portrait" ? "aspect-[9/16]" : "aspect-[4/3]"
+        }`}
+      >
         {imgSrc ? (
           <img
             src={imgSrc}
@@ -66,6 +77,12 @@ export function WallpaperCard({ wallpaper }: WallpaperCardProps) {
             )}
             {badge.label}
           </span>
+          {wallpaper.mobileOnly && (
+            <span className="inline-flex items-center gap-1 rounded-full border border-white/15 bg-black/65 px-2.5 py-1 text-[11px] font-medium text-neutral-200 backdrop-blur-md">
+              <Smartphone className="h-3 w-3 text-[#FF7038]" />
+              Mobile
+            </span>
+          )}
         </div>
 
         <div className="absolute bottom-3.5 left-3.5 right-3.5 flex items-end justify-between gap-2">

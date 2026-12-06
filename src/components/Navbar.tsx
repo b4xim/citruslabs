@@ -33,6 +33,9 @@ export async function Navbar({ embedded = false }: NavbarProps) {
         <Link href="/gallery" className="transition-colors hover:text-white">
           Gallery
         </Link>
+        <Link href="/mobile" className="transition-colors hover:text-white">
+          Mobile
+        </Link>
         {user ? (
           <>
             <Link href="/vault" className="transition-colors hover:text-white">

@@ -15,6 +15,7 @@ export interface PublicGalleryFilters {
   tier?: WallpaperTier;
   orientation?: Orientation;
   deviceType?: DeviceType;
+  mobileOnly?: boolean;
   q?: string;
   sort?: "newest" | "oldest" | "title";
 }
@@ -25,6 +26,7 @@ export interface PublicWallpaperSummary {
   slug: string;
   description: string | null;
   orientation: Orientation;
+  mobileOnly: boolean;
   dominantHex: string;
   colorFamily: ColorFamily;
   tierRequired: WallpaperTier;
@@ -60,6 +62,9 @@ export async function getPublicWallpapers(
     ...(filters.colorFamily ? { colorFamily: filters.colorFamily } : {}),
     ...(filters.tier ? { tierRequired: filters.tier } : {}),
     ...(filters.orientation ? { orientation: filters.orientation } : {}),
+    ...(filters.mobileOnly !== undefined
+      ? { mobileOnly: filters.mobileOnly }
+      : {}),
     ...(filters.deviceType
       ? { files: { some: { deviceType: filters.deviceType } } }
       : {}),
@@ -112,12 +117,43 @@ export async function getPublicWallpapers(
     },
   });
 
-  return records.map((wp) => ({
+  return records.map((wp) => mapWallpaperSummary(wp, storage));
+}
+
+function mapWallpaperSummary(
+  wp: {
+    id: string;
+    title: string;
+    slug: string;
+    description: string | null;
+    orientation: Orientation;
+    mobileOnly: boolean;
+    dominantHex: string;
+    colorFamily: ColorFamily;
+    tierRequired: WallpaperTier;
+    previewKey: string | null;
+    thumbnailKey: string | null;
+    category: { id: string; name: string; slug: string };
+    tags: { tag: { id: string; name: string; slug: string } }[];
+    files: {
+      id: string;
+      deviceType: DeviceType;
+      width: number;
+      height: number;
+      format: string;
+      sizeBytes: number;
+    }[];
+    createdAt: Date;
+  },
+  storage: ReturnType<typeof getStorageDriver>
+): PublicWallpaperSummary {
+  return {
     id: wp.id,
     title: wp.title,
     slug: wp.slug,
     description: wp.description,
     orientation: wp.orientation,
+    mobileOnly: wp.mobileOnly,
     dominantHex: wp.dominantHex,
     colorFamily: wp.colorFamily,
     tierRequired: wp.tierRequired,
@@ -127,7 +163,7 @@ export async function getPublicWallpapers(
     tags: wp.tags.map((wt) => wt.tag),
     variants: wp.files,
     createdAt: wp.createdAt,
-  }));
+  };
 }
 
 export async function getPublicWallpaperBySlug(
@@ -160,22 +196,7 @@ export async function getPublicWallpaperBySlug(
 
   if (!wp) return null;
 
-  return {
-    id: wp.id,
-    title: wp.title,
-    slug: wp.slug,
-    description: wp.description,
-    orientation: wp.orientation,
-    dominantHex: wp.dominantHex,
-    colorFamily: wp.colorFamily,
-    tierRequired: wp.tierRequired,
-    previewUrl: wp.previewKey ? storage.getPublicUrl(wp.previewKey) : null,
-    thumbnailUrl: wp.thumbnailKey ? storage.getPublicUrl(wp.thumbnailKey) : null,
-    category: wp.category,
-    tags: wp.tags.map((wt) => wt.tag),
-    variants: wp.files,
-    createdAt: wp.createdAt,
-  };
+  return mapWallpaperSummary(wp, storage);
 }
 
 export async function getPublicCategories() {

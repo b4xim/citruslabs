@@ -1,7 +1,7 @@
 import Link from "next/link";
 import { redirect } from "next/navigation";
 import { Suspense } from "react";
-import { Lock, Unlock } from "lucide-react";
+import { Lock, Smartphone, Unlock } from "lucide-react";
 import { ColorFamily, DeviceType, Orientation } from "@prisma/client";
 import { FavouriteButton } from "@/components/FavouriteButton";
 import { Footer } from "@/components/Footer";
@@ -21,6 +21,7 @@ interface VaultPageProps {
     color?: string;
     device?: string;
     orientation?: string;
+    mobile?: string;
     q?: string;
     sort?: string;
     fav?: string;
@@ -46,6 +47,7 @@ export default async function VaultPage({ searchParams }: VaultPageProps) {
     sp.orientation && sp.orientation in Orientation
       ? (sp.orientation as Orientation)
       : undefined;
+  const mobileOnly = sp.mobile === "1" ? true : undefined;
   const sort =
     sp.sort === "oldest" || sp.sort === "title" ? sp.sort : "newest";
 
@@ -56,6 +58,7 @@ export default async function VaultPage({ searchParams }: VaultPageProps) {
       colorFamily,
       deviceType,
       orientation,
+      mobileOnly,
       q: sp.q?.trim() || undefined,
       sort,
     }),
@@ -185,6 +188,12 @@ export default async function VaultPage({ searchParams }: VaultPageProps) {
                           ? "Pro Required"
                           : "Starter Required"}
                       </span>
+                      {wp.mobileOnly && (
+                        <span className="inline-flex items-center gap-1 rounded-full border border-white/15 bg-black/70 px-2 py-1 text-[11px] font-medium text-neutral-200 backdrop-blur-md">
+                          <Smartphone className="h-3 w-3 text-[#FF7038]" />
+                          Mobile
+                        </span>
+                      )}
 
                       <FavouriteButton
                         wallpaperId={wp.id}

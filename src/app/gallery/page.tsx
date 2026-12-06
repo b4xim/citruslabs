@@ -15,6 +15,7 @@ interface GalleryPageProps {
     color?: string;
     tier?: string;
     orientation?: string;
+    mobile?: string;
     q?: string;
     sort?: string;
   }>;
@@ -35,6 +36,7 @@ export default async function GalleryPage({ searchParams }: GalleryPageProps) {
     sp.orientation && sp.orientation in Orientation
       ? (sp.orientation as Orientation)
       : undefined;
+  const mobileOnly = sp.mobile === "1" ? true : undefined;
   const sort =
     sp.sort === "oldest" || sp.sort === "title" ? sp.sort : "newest";
 
@@ -50,6 +52,7 @@ export default async function GalleryPage({ searchParams }: GalleryPageProps) {
         colorFamily,
         tier,
         orientation,
+        mobileOnly,
         q: sp.q?.trim() || undefined,
         sort,
       }),

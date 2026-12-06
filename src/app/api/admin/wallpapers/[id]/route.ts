@@ -64,6 +64,7 @@ export async function PATCH(
         orientation: fields.orientation,
         format: fields.format,
         published: fields.published,
+        mobileOnly: fields.mobileOnly,
         force: true,
       });
 
@@ -76,6 +77,7 @@ export async function PATCH(
           tierRequired: fields.tierRequired,
           categoryName: fields.categoryName,
           published: fields.published,
+          mobileOnly: fields.mobileOnly,
         },
         ip: getClientIp(req),
       });
@@ -94,6 +96,7 @@ export async function PATCH(
       description: fields.description,
       orientation: fields.orientation,
       published: fields.published,
+      mobileOnly: fields.mobileOnly,
     });
 
     if (!updated) {
@@ -112,6 +115,7 @@ export async function PATCH(
         tierRequired: updated.tierRequired,
         categoryName: fields.categoryName,
         published: updated.published,
+        mobileOnly: updated.mobileOnly,
       },
       ip: getClientIp(req),
     });
