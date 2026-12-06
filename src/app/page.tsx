@@ -13,6 +13,7 @@ import { detectRegionPaymentHint, getActiveTierPricesTable } from "@/lib/payment
 import {
   DEFAULT_HERO_IMAGE_URL,
   getHomepageMediaSettings,
+  resolveFreeSampleWallpapers,
   resolveHomepageShowcase,
 } from "@/lib/settings";
 
@@ -133,6 +134,23 @@ export default async function HomePage() {
           category: item.category,
           image: item.image,
         }));
+
+  const pickedFreeWallpapers = resolveFreeSampleWallpapers(dbWallpapers, 6);
+  const freeSampleItems = pickedFreeWallpapers.map((wp, idx) => ({
+    key: wp.id,
+    href: `/gallery/${wp.slug}`,
+    title: wp.title,
+    image:
+      wp.previewUrl ??
+      wp.thumbnailUrl ??
+      FALLBACK_SHOWCASE[idx % FALLBACK_SHOWCASE.length].image,
+  }));
+  const freeSampleGridClass =
+    freeSampleItems.length === 1
+      ? "mx-auto max-w-xs grid-cols-1"
+      : freeSampleItems.length === 2
+        ? "grid-cols-2"
+        : "grid-cols-3";
 
   const featuredTrio = showcaseItems.slice(0, 3);
   const arcGridClass =
@@ -356,21 +374,37 @@ export default async function HomePage() {
             <SamplePackForm isSignedIn={Boolean(user)} />
           </div>
 
-          <div className="grid grid-cols-3 gap-3 lg:col-span-6">
-            {showcaseItems.map((item) => (
-              <Link
-                key={item.key}
-                href={item.href}
-                className="group relative aspect-square overflow-hidden rounded-2xl border border-white/10 bg-[#0B0B0B]"
-              >
-                <img
-                  src={item.image}
-                  alt={item.title}
-                  className="h-full w-full object-cover transition-transform duration-300 group-hover:scale-105"
-                />
-              </Link>
-            ))}
-          </div>
+          {freeSampleItems.length > 0 ? (
+            <div className={`grid gap-3 lg:col-span-6 ${freeSampleGridClass}`}>
+              {freeSampleItems.map((item) => (
+                <Link
+                  key={item.key}
+                  href={item.href}
+                  className="group relative aspect-square overflow-hidden rounded-2xl border border-white/10 bg-[#0B0B0B]"
+                >
+                  <img
+                    src={item.image}
+                    alt={item.title}
+                    className="h-full w-full object-cover transition-transform duration-300 group-hover:scale-105"
+                  />
+                </Link>
+              ))}
+            </div>
+          ) : (
+            <div className="flex items-center justify-center rounded-2xl border border-dashed border-white/15 bg-[#0B0B0B] p-8 text-center text-xs text-neutral-400 lg:col-span-6">
+              <div>
+                <p className="font-medium text-neutral-200">
+                  Free Sample Wallpapers Coming Soon
+                </p>
+                <Link
+                  href="/gallery?tier=FREE"
+                  className="mt-2 inline-block text-[#FF7038] underline hover:text-white"
+                >
+                  Browse Free Gallery →
+                </Link>
+              </div>
+            </div>
+          )}
         </div>
       </section>
 

@@ -141,3 +141,16 @@ export function resolveHomepageShowcase<T extends { id: string }>(params: {
 
   return picked;
 }
+
+/**
+ * Selects strictly FREE-tier published wallpapers for the complimentary sample pack preview grid.
+ */
+export function resolveFreeSampleWallpapers<T extends { tierRequired: string }>(
+  wallpapers: T[],
+  maxItems = 6
+): T[] {
+  if (maxItems <= 0) return [];
+  return wallpapers
+    .filter((wp) => wp.tierRequired === "FREE")
+    .slice(0, maxItems);
+}

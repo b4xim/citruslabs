@@ -14,7 +14,10 @@ import {
   verifyConfiguredAdminPassword,
 } from "@/lib/admin/auth";
 import { prisma } from "@/lib/db";
-import { resolveHomepageShowcase } from "@/lib/settings";
+import {
+  resolveFreeSampleWallpapers,
+  resolveHomepageShowcase,
+} from "@/lib/settings";
 
 vi.mock("next/headers", () => ({
   cookies: vi.fn(async () => ({
@@ -184,6 +187,17 @@ describe("Admin settings passwords, RBAC, and maintenance mode", () => {
         selectedIds: ["w1"],
       })
     ).toEqual([]);
+
+    const mixedTiers = [
+      { id: "p1", tierRequired: "PRO" },
+      { id: "f1", tierRequired: "FREE" },
+      { id: "s1", tierRequired: "STARTER" },
+      { id: "f2", tierRequired: "FREE" },
+    ];
+    expect(resolveFreeSampleWallpapers(mixedTiers, 6).map((w) => w.id)).toEqual([
+      "f1",
+      "f2",
+    ]);
   });
 
   it("protects /api/admin/settings/homepage and validates pinned wallpaper IDs", async () => {
