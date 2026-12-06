@@ -1,6 +1,7 @@
 import Link from "next/link";
 import { AdminShell } from "@/components/admin/AdminShell";
 import { AdminWallpaperFormButton } from "@/components/admin/AdminWallpaperFormModal";
+import { DeleteWallpaperButton } from "@/components/admin/DeleteWallpaperButton";
 import { PublishToggleButton } from "@/components/admin/PublishToggleButton";
 import { requireVerifiedAdminPage } from "@/lib/admin/auth";
 import { getAdminApiBasePath, getAdminUiBasePath } from "@/lib/admin/gate";
@@ -244,24 +245,31 @@ export default async function AdminLibraryPage({
                       />
                     </td>
                     <td className="py-2.5">
-                      <AdminWallpaperFormButton
-                        mode="edit"
-                        apiBasePath={apiBase}
-                        categories={categoryNames}
-                        suggestedTags={tagNames}
-                        initial={{
-                          id: r.wallpaper_id,
-                          title: r.title,
-                          slug: r.slug,
-                          description: r.description ?? "",
-                          categoryName: r.category_name,
-                          tags: r.tag_names ?? [],
-                          tierRequired: r.tier_required,
-                          orientation: r.orientation,
-                          published: r.published,
-                          thumbnailUrl: thumbUrl,
-                        }}
-                      />
+                      <div className="flex flex-wrap items-center gap-2">
+                        <AdminWallpaperFormButton
+                          mode="edit"
+                          apiBasePath={apiBase}
+                          categories={categoryNames}
+                          suggestedTags={tagNames}
+                          initial={{
+                            id: r.wallpaper_id,
+                            title: r.title,
+                            slug: r.slug,
+                            description: r.description ?? "",
+                            categoryName: r.category_name,
+                            tags: r.tag_names ?? [],
+                            tierRequired: r.tier_required,
+                            orientation: r.orientation,
+                            published: r.published,
+                            thumbnailUrl: thumbUrl,
+                          }}
+                        />
+                        <DeleteWallpaperButton
+                          wallpaperId={r.wallpaper_id}
+                          title={r.title}
+                          apiBasePath={apiBase}
+                        />
+                      </div>
                     </td>
                   </tr>
                 );

@@ -27,32 +27,45 @@ function buildWatermarkSvg(width: number, height: number, compact: boolean): Buf
   return Buffer.from(svg, "utf8");
 }
 
-export async function createWatermarkedPreview(sourceBuffer: Buffer): Promise<Buffer> {
-  const resized = await sharp(sourceBuffer)
+async function renderWatermarkedWebp(params: {
+  sourceBuffer: Buffer;
+  maxDimension: number;
+  quality: number;
+  compact: boolean;
+}): Promise<Buffer> {
+  const resized = await sharp(params.sourceBuffer)
     .rotate()
-    .resize({ width: 1280, height: 1280, fit: "inside", withoutEnlargement: true })
+    .resize({
+      width: params.maxDimension,
+      height: params.maxDimension,
+      fit: "inside",
+      withoutEnlargement: true,
+    })
     .toBuffer({ resolveWithObject: true });
 
   const { width, height } = resized.info;
-  const svgOverlay = buildWatermarkSvg(width, height, false);
+  const svgOverlay = buildWatermarkSvg(width, height, params.compact);
 
   return sharp(resized.data)
     .composite([{ input: svgOverlay, top: 0, left: 0 }])
-    .webp({ quality: 82 })
+    .webp({ quality: params.quality })
     .toBuffer();
 }
 
+export async function createWatermarkedPreview(sourceBuffer: Buffer): Promise<Buffer> {
+  return renderWatermarkedWebp({
+    sourceBuffer,
+    maxDimension: 1600,
+    quality: 90,
+    compact: false,
+  });
+}
+
 export async function createWatermarkedThumbnail(sourceBuffer: Buffer): Promise<Buffer> {
-  const resized = await sharp(sourceBuffer)
-    .rotate()
-    .resize({ width: 640, height: 640, fit: "inside", withoutEnlargement: true })
-    .toBuffer({ resolveWithObject: true });
-
-  const { width, height } = resized.info;
-  const svgOverlay = buildWatermarkSvg(width, height, true);
-
-  return sharp(resized.data)
-    .composite([{ input: svgOverlay, top: 0, left: 0 }])
-    .webp({ quality: 78 })
-    .toBuffer();
+  return renderWatermarkedWebp({
+    sourceBuffer,
+    maxDimension: 960,
+    quality: 86,
+    compact: true,
+  });
 }

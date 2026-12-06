@@ -63,12 +63,12 @@ export async function POST(req: NextRequest) {
     const webpBuffer = await sharp(sourceBuffer)
       .rotate()
       .resize({
-        width: 2400,
+        width: 2560,
         height: 1600,
         fit: "inside",
         withoutEnlargement: true,
       })
-      .webp({ quality: 86 })
+      .webp({ quality: 92 })
       .toBuffer();
 
     const storage = getStorageDriver();

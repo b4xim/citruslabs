@@ -126,3 +126,82 @@ export async function PATCH(
     return NextResponse.json({ error: message }, { status: 400 });
   }
 }
+
+export async function DELETE(
+  req: NextRequest,
+  context: { params: Promise<{ id: string }> }
+) {
+  const admin = await requireVerifiedAdminApi(req);
+  if (!admin) {
+    return NextResponse.json({ error: "Not found" }, { status: 404 });
+  }
+
+  const { id } = await context.params;
+  const existing = await prisma.wallpaper.findUnique({
+    where: { id },
+    select: {
+      id: true,
+      slug: true,
+      title: true,
+      previewKey: true,
+      thumbnailKey: true,
+      files: {
+        select: { storageKey: true },
+      },
+    },
+  });
+
+  if (!existing) {
+    return NextResponse.json({ error: "Wallpaper not found." }, { status: 404 });
+  }
+
+  await prisma.wallpaper.delete({ where: { id } });
+
+  // Remove from pinned homepage showcase if present
+  const settings = await prisma.siteSettings
+    .findUnique({
+      where: { id: "default" },
+      select: { showcaseWallpaperIds: true },
+    })
+    .catch(() => null);
+
+  if (settings?.showcaseWallpaperIds?.includes(id)) {
+    await prisma.siteSettings
+      .update({
+        where: { id: "default" },
+        data: {
+          showcaseWallpaperIds: settings.showcaseWallpaperIds.filter(
+            (itemId) => itemId !== id
+          ),
+        },
+      })
+      .catch(() => undefined);
+  }
+
+  const storage = getStorageDriver();
+  const deleteTasks: Promise<void>[] = [];
+  if (existing.previewKey) {
+    deleteTasks.push(storage.deleteObject("public", existing.previewKey));
+  }
+  if (existing.thumbnailKey) {
+    deleteTasks.push(storage.deleteObject("public", existing.thumbnailKey));
+  }
+  for (const f of existing.files) {
+    deleteTasks.push(storage.deleteObject("private", f.storageKey));
+  }
+  await Promise.allSettled(deleteTasks);
+
+  await writeAdminAuditLog({
+    adminEmail: admin.email,
+    action: "wallpaper.delete",
+    target: existing.slug,
+    metadata: {
+      wallpaperId: existing.id,
+      title: existing.title,
+      deletedFileCount: existing.files.length,
+    },
+    ip: getClientIp(req),
+  });
+
+  return NextResponse.json({ ok: true, deletedId: existing.id });
+}

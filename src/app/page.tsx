@@ -122,8 +122,8 @@ export default async function HomePage() {
           title: wp.title,
           category: wp.category.name,
           image:
-            wp.thumbnailUrl ??
             wp.previewUrl ??
+            wp.thumbnailUrl ??
             FALLBACK_SHOWCASE[idx % FALLBACK_SHOWCASE.length].image,
         }))
       : FALLBACK_SHOWCASE.map((item) => ({

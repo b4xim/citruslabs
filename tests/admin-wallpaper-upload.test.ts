@@ -1,15 +1,30 @@
+import { AdminRole } from "@prisma/client";
 import fs from "fs/promises";
 import os from "os";
 import path from "path";
+import { NextRequest } from "next/server";
 import sharp from "sharp";
 import { afterEach, describe, expect, it, vi } from "vitest";
+import { DELETE as deleteWallpaper } from "@/app/api/admin/wallpapers/[id]/route";
 import { parseWallpaperMultipart } from "@/lib/admin/wallpaper-upload";
+import { prisma } from "@/lib/db";
 import {
   ingestWallpaperAsset,
   validateUploadedWallpaperImage,
   WallpaperAlreadyExistsError,
 } from "@/lib/pipeline/ingest";
+import * as storageModule from "@/lib/storage";
 import { LocalStorageDriver } from "@/lib/storage/local";
+
+vi.mock("next/headers", () => ({
+  cookies: vi.fn(async () => ({
+    get: (name: string) =>
+      name === "citruslabs_admin_session"
+        ? { value: "mock-admin-session-token" }
+        : undefined,
+  })),
+  headers: vi.fn(async () => new Headers()),
+}));
 
 const tempDirs: string[] = [];
 
@@ -164,5 +179,117 @@ describe("Admin wallpaper upload validation & ingestion", () => {
     expect(preview.sizeBytes).toBeGreaterThan(0);
     expect(thumb.sizeBytes).toBeGreaterThan(0);
     expect(privateMaster.sizeBytes).toBeGreaterThan(0);
+  });
+
+  it("deletes a wallpaper, removes its stored files, and strips homepage showcase pins", async () => {
+    process.env.ADMIN_HOST = "admin.citruslabs.com";
+    const storage = await makeTempStorage();
+    await storage.putObject({
+      visibility: "public",
+      key: "previews/old-preview.webp",
+      body: Buffer.from("preview"),
+      contentType: "image/webp",
+    });
+    await storage.putObject({
+      visibility: "public",
+      key: "thumbnails/old-thumb.webp",
+      body: Buffer.from("thumb"),
+      contentType: "image/webp",
+    });
+    await storage.putObject({
+      visibility: "private",
+      key: "wallpapers/old/laptop.jpg",
+      body: Buffer.from("master"),
+      contentType: "image/jpeg",
+    });
+
+    const publicReq = new NextRequest(
+      "https://citruslabs.com/api/admin/wallpapers/wp_del",
+      { method: "DELETE", headers: { host: "citruslabs.com" } }
+    );
+    expect(
+      (await deleteWallpaper(publicReq, { params: Promise.resolve({ id: "wp_del" }) }))
+        .status
+    ).toBe(404);
+
+    const sessionSpy = vi
+      .spyOn(prisma.adminSession, "findUnique")
+      .mockResolvedValue({
+        id: "sess_1",
+        adminUserId: "adm_1",
+        sessionToken: "hashed",
+        totpVerified: true,
+        ip: "127.0.0.1",
+        expires: new Date(Date.now() + 60 * 60 * 1000),
+        createdAt: new Date(),
+        adminUser: {
+          id: "adm_1",
+          email: "ops@citruslabs.co",
+          username: "ops",
+          passwordHash: "scrypt:abc:def",
+          role: AdminRole.ADMIN,
+          isActive: true,
+          totpSecretEncrypted: null,
+          totpEnabled: true,
+          failedAttempts: 0,
+          lockedUntil: null,
+          lastLoginAt: new Date(),
+          createdAt: new Date(),
+          updatedAt: new Date(),
+        },
+      } as never);
+    const findWpSpy = vi
+      .spyOn(prisma.wallpaper, "findUnique")
+      .mockResolvedValue({
+        id: "wp_del",
+        slug: "old-study",
+        title: "Old Study",
+        previewKey: "previews/old-preview.webp",
+        thumbnailKey: "thumbnails/old-thumb.webp",
+        files: [{ storageKey: "wallpapers/old/laptop.jpg" }],
+      } as never);
+    const deleteWpSpy = vi
+      .spyOn(prisma.wallpaper, "delete")
+      .mockResolvedValue({ id: "wp_del" } as never);
+    const findSettingsSpy = vi
+      .spyOn(prisma.siteSettings, "findUnique")
+      .mockResolvedValue({ showcaseWallpaperIds: ["wp_del", "wp_keep"] } as never);
+    const updateSettingsSpy = vi
+      .spyOn(prisma.siteSettings, "update")
+      .mockResolvedValue({} as never);
+    const auditSpy = vi
+      .spyOn(prisma.adminAuditLog, "create")
+      .mockResolvedValue({} as never);
+    const storageSpy = vi
+      .spyOn(storageModule, "getStorageDriver")
+      .mockReturnValue(storage);
+
+    try {
+      const adminReq = new NextRequest(
+        "https://admin.citruslabs.com/api/admin/wallpapers/wp_del",
+        { method: "DELETE", headers: { host: "admin.citruslabs.com" } }
+      );
+      const res = await deleteWallpaper(adminReq, {
+        params: Promise.resolve({ id: "wp_del" }),
+      });
+      expect(res.status).toBe(200);
+      expect(deleteWpSpy).toHaveBeenCalledWith({ where: { id: "wp_del" } });
+      expect(updateSettingsSpy).toHaveBeenCalledWith({
+        where: { id: "default" },
+        data: { showcaseWallpaperIds: ["wp_keep"] },
+      });
+      expect(await storage.exists("public", "previews/old-preview.webp")).toBe(false);
+      expect(await storage.exists("public", "thumbnails/old-thumb.webp")).toBe(false);
+      expect(await storage.exists("private", "wallpapers/old/laptop.jpg")).toBe(false);
+      expect(auditSpy).toHaveBeenCalledTimes(1);
+    } finally {
+      sessionSpy.mockRestore();
+      findWpSpy.mockRestore();
+      deleteWpSpy.mockRestore();
+      findSettingsSpy.mockRestore();
+      updateSettingsSpy.mockRestore();
+      auditSpy.mockRestore();
+      storageSpy.mockRestore();
+    }
   });
 });
