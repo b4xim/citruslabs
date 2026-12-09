@@ -203,13 +203,13 @@ describe("Admin settings passwords, RBAC, and maintenance mode", () => {
     expect(
       resolveMobileWallpapers(
         [
-          { id: "d1", mobileOnly: false },
-          { id: "m1", mobileOnly: true },
-          { id: "m2", mobileOnly: true },
+          { id: "d1", mobileOnly: false, mobilePreviewUrl: null },
+          { id: "m1", mobileOnly: true, mobilePreviewUrl: null },
+          { id: "dual1", mobileOnly: false, mobilePreviewUrl: "/api/media/previews/dual-mobile.webp" },
         ],
         6
       ).map((w) => w.id)
-    ).toEqual(["m1", "m2"]);
+    ).toEqual(["m1", "dual1"]);
   });
 
   it("protects /api/admin/settings/homepage and validates pinned wallpaper IDs", async () => {

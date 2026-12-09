@@ -71,6 +71,25 @@ export interface ParsedWallpaperForm {
   published: boolean;
   mobileOnly: boolean;
   fileBuffer: Buffer | null;
+  mobileFileBuffer: Buffer | null;
+}
+
+async function readOptionalFileBuffer(
+  formData: FormData,
+  fieldName: string,
+  label: string
+): Promise<Buffer | null> {
+  const rawFile = formData.get(fieldName);
+  if (rawFile && typeof rawFile === "object" && "arrayBuffer" in rawFile) {
+    const fileObj = rawFile as File;
+    if (fileObj.size > 0) {
+      if (fileObj.size > MAX_WALLPAPER_UPLOAD_BYTES) {
+        throw new Error(`${label} exceeds the 50 MB limit.`);
+      }
+      return Buffer.from(await fileObj.arrayBuffer());
+    }
+  }
+  return null;
 }
 
 export async function parseWallpaperMultipart(
@@ -100,17 +119,10 @@ export async function parseWallpaperMultipart(
     );
   }
 
-  const rawFile = formData.get("file");
-  let fileBuffer: Buffer | null = null;
-  if (rawFile && typeof rawFile === "object" && "arrayBuffer" in rawFile) {
-    const fileObj = rawFile as File;
-    if (fileObj.size > 0) {
-      if (fileObj.size > MAX_WALLPAPER_UPLOAD_BYTES) {
-        throw new Error("Uploaded image exceeds the 50 MB limit.");
-      }
-      fileBuffer = Buffer.from(await fileObj.arrayBuffer());
-    }
-  }
+  const [fileBuffer, mobileFileBuffer] = await Promise.all([
+    readOptionalFileBuffer(formData, "file", "Uploaded image"),
+    readOptionalFileBuffer(formData, "mobileFile", "Uploaded mobile image"),
+  ]);
 
   return {
     title: parsed.data.title,
@@ -127,6 +139,7 @@ export async function parseWallpaperMultipart(
     published: parsed.data.published,
     mobileOnly: parsed.data.mobileOnly,
     fileBuffer,
+    mobileFileBuffer,
   };
 }
 

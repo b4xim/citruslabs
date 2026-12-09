@@ -32,6 +32,8 @@ export interface PublicWallpaperSummary {
   tierRequired: WallpaperTier;
   previewUrl: string | null;
   thumbnailUrl: string | null;
+  mobilePreviewUrl: string | null;
+  mobileThumbnailUrl: string | null;
   category: {
     id: string;
     name: string;
@@ -62,9 +64,20 @@ export async function getPublicWallpapers(
     ...(filters.colorFamily ? { colorFamily: filters.colorFamily } : {}),
     ...(filters.tier ? { tierRequired: filters.tier } : {}),
     ...(filters.orientation ? { orientation: filters.orientation } : {}),
-    ...(filters.mobileOnly !== undefined
-      ? { mobileOnly: filters.mobileOnly }
-      : {}),
+    ...(filters.mobileOnly === true
+      ? {
+          AND: [
+            {
+              OR: [
+                { mobileOnly: true },
+                { mobilePreviewKey: { not: null } },
+              ],
+            },
+          ],
+        }
+      : filters.mobileOnly === false
+        ? { mobileOnly: false }
+        : {}),
     ...(filters.deviceType
       ? { files: { some: { deviceType: filters.deviceType } } }
       : {}),
@@ -133,6 +146,8 @@ function mapWallpaperSummary(
     tierRequired: WallpaperTier;
     previewKey: string | null;
     thumbnailKey: string | null;
+    mobilePreviewKey: string | null;
+    mobileThumbnailKey: string | null;
     category: { id: string; name: string; slug: string };
     tags: { tag: { id: string; name: string; slug: string } }[];
     files: {
@@ -159,6 +174,12 @@ function mapWallpaperSummary(
     tierRequired: wp.tierRequired,
     previewUrl: wp.previewKey ? storage.getPublicUrl(wp.previewKey) : null,
     thumbnailUrl: wp.thumbnailKey ? storage.getPublicUrl(wp.thumbnailKey) : null,
+    mobilePreviewUrl: wp.mobilePreviewKey
+      ? storage.getPublicUrl(wp.mobilePreviewKey)
+      : null,
+    mobileThumbnailUrl: wp.mobileThumbnailKey
+      ? storage.getPublicUrl(wp.mobileThumbnailKey)
+      : null,
     category: wp.category,
     tags: wp.tags.map((wt) => wt.tag),
     variants: wp.files,

@@ -12,6 +12,7 @@ import {
   generateDeviceVariant,
   getDeviceSpecsForTarget,
   inferSourceOrientation,
+  MOBILE_DEVICE_TYPES,
   OutputFormat,
 } from "./variants";
 import {
@@ -34,6 +35,7 @@ export interface IngestWallpaperInput {
   format?: OutputFormat;
   published?: boolean;
   mobileOnly?: boolean;
+  mobileBuffer?: Buffer | null;
   force?: boolean;
   dryRun?: boolean;
   /** If true, reject when slug already exists and existingId is not provided */
@@ -66,12 +68,14 @@ export async function ingestWallpaperAsset(
     format = "jpg",
     published = true,
     mobileOnly = false,
+    mobileBuffer = null,
     force = false,
     dryRun = false,
     failIfExists = false,
   } = input;
 
   const targetSpecs = getDeviceSpecsForTarget(mobileOnly);
+  const hasSeparateMobile = Boolean(mobileBuffer && !mobileOnly);
 
   const wpSlug = slugify(input.slug?.trim() || title);
   if (!wpSlug) {
@@ -190,21 +194,46 @@ export async function ingestWallpaperAsset(
     };
   }
 
-  const [dominant, orientation, previewBuffer, thumbBuffer] = await Promise.all([
+  const [
+    dominant,
+    orientation,
+    previewBuffer,
+    thumbBuffer,
+    mobilePreviewBuffer,
+    mobileThumbBuffer,
+  ] = await Promise.all([
     extractDominantColor(sourceBuffer),
     input.orientation
       ? Promise.resolve(input.orientation)
       : inferSourceOrientation(sourceBuffer),
     createWatermarkedPreview(sourceBuffer),
     createWatermarkedThumbnail(sourceBuffer),
+    hasSeparateMobile && mobileBuffer
+      ? createWatermarkedPreview(mobileBuffer)
+      : Promise.resolve(null),
+    hasSeparateMobile && mobileBuffer
+      ? createWatermarkedThumbnail(mobileBuffer)
+      : Promise.resolve(null),
   ]);
 
   const previewKey = `previews/${wpSlug}-preview.webp`;
   const thumbnailKey = `thumbnails/${wpSlug}-thumb.webp`;
+  const mobilePreviewKey =
+    hasSeparateMobile ? `previews/${wpSlug}-mobile-preview.webp` : null;
+  const mobileThumbnailKey =
+    hasSeparateMobile ? `thumbnails/${wpSlug}-mobile-thumb.webp` : null;
 
   const variants = await Promise.all(
     targetSpecs.map((spec) =>
-      generateDeviceVariant(sourceBuffer, spec, format)
+      generateDeviceVariant(
+        hasSeparateMobile &&
+          mobileBuffer &&
+          MOBILE_DEVICE_TYPES.has(spec.deviceType)
+          ? mobileBuffer
+          : sourceBuffer,
+        spec,
+        format
+      )
     )
   );
 
@@ -220,7 +249,7 @@ export async function ingestWallpaperAsset(
     };
   }
 
-  await Promise.all([
+  const uploadTasks: Promise<unknown>[] = [
     storage.putObject({
       visibility: "public",
       key: previewKey,
@@ -241,7 +270,30 @@ export async function ingestWallpaperAsset(
         contentType: v.contentType,
       })
     ),
-  ]);
+  ];
+
+  if (mobilePreviewKey && mobilePreviewBuffer) {
+    uploadTasks.push(
+      storage.putObject({
+        visibility: "public",
+        key: mobilePreviewKey,
+        body: mobilePreviewBuffer,
+        contentType: "image/webp",
+      })
+    );
+  }
+  if (mobileThumbnailKey && mobileThumbBuffer) {
+    uploadTasks.push(
+      storage.putObject({
+        visibility: "public",
+        key: mobileThumbnailKey,
+        body: mobileThumbBuffer,
+        contentType: "image/webp",
+      })
+    );
+  }
+
+  await Promise.all(uploadTasks);
 
   const savedId = await prisma.$transaction(async (tx) => {
     const dataPayload = {
@@ -255,6 +307,8 @@ export async function ingestWallpaperAsset(
       tierRequired,
       previewKey,
       thumbnailKey,
+      mobilePreviewKey,
+      mobileThumbnailKey,
       sourceChecksum,
       published,
       mobileOnly,
@@ -488,4 +542,107 @@ export async function updateWallpaperMetadata(params: {
 
     return updated;
   });
+}
+
+/**
+ * Replaces mobile-specific variants (PHONE_9_16 & LOCK_SCREEN) and watermarked mobile
+ * preview/thumbnail assets for an existing wallpaper without touching desktop files.
+ */
+export async function updateWallpaperMobileAssets(params: {
+  prisma: PrismaClient;
+  storage: StorageDriver;
+  wallpaperId: string;
+  mobileBuffer: Buffer;
+  format?: OutputFormat;
+}) {
+  const { prisma, storage, wallpaperId, mobileBuffer, format = "jpg" } = params;
+
+  const existing = await prisma.wallpaper.findUnique({
+    where: { id: wallpaperId },
+    select: { id: true, slug: true },
+  });
+  if (!existing) return null;
+
+  const mobileSpecs = getDeviceSpecsForTarget(true);
+  const [mobilePreviewBuffer, mobileThumbBuffer, variants] = await Promise.all([
+    createWatermarkedPreview(mobileBuffer),
+    createWatermarkedThumbnail(mobileBuffer),
+    Promise.all(
+      mobileSpecs.map((spec) =>
+        generateDeviceVariant(mobileBuffer, spec, format)
+      )
+    ),
+  ]);
+
+  const mobilePreviewKey = `previews/${existing.slug}-mobile-preview.webp`;
+  const mobileThumbnailKey = `thumbnails/${existing.slug}-mobile-thumb.webp`;
+
+  await Promise.all([
+    storage.putObject({
+      visibility: "public",
+      key: mobilePreviewKey,
+      body: mobilePreviewBuffer,
+      contentType: "image/webp",
+    }),
+    storage.putObject({
+      visibility: "public",
+      key: mobileThumbnailKey,
+      body: mobileThumbBuffer,
+      contentType: "image/webp",
+    }),
+    ...variants.map((v) =>
+      storage.putObject({
+        visibility: "private",
+        key: `wallpapers/${existing.slug}/${v.deviceType.toLowerCase()}.${v.format}`,
+        body: v.body,
+        contentType: v.contentType,
+      })
+    ),
+  ]);
+
+  await prisma.$transaction(async (tx) => {
+    await tx.wallpaper.update({
+      where: { id: existing.id },
+      data: {
+        mobilePreviewKey,
+        mobileThumbnailKey,
+      },
+    });
+
+    for (const v of variants) {
+      const storageKey = `wallpapers/${existing.slug}/${v.deviceType.toLowerCase()}.${v.format}`;
+      await tx.wallpaperFile.upsert({
+        where: {
+          wallpaperId_deviceType: {
+            wallpaperId: existing.id,
+            deviceType: v.deviceType,
+          },
+        },
+        update: {
+          width: v.width,
+          height: v.height,
+          format: v.format,
+          storageKey,
+          sizeBytes: v.sizeBytes,
+        },
+        create: {
+          wallpaperId: existing.id,
+          deviceType: v.deviceType,
+          width: v.width,
+          height: v.height,
+          format: v.format,
+          storageKey,
+          sizeBytes: v.sizeBytes,
+        },
+      });
+    }
+  });
+
+  return {
+    wallpaperId: existing.id,
+    slug: existing.slug,
+    mobilePreviewKey,
+    mobileThumbnailKey,
+    variantCount: variants.length,
+  };
 }

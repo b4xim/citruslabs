@@ -9,6 +9,7 @@ import { prisma } from "@/lib/db";
 import {
   ingestWallpaperAsset,
   updateWallpaperMetadata,
+  updateWallpaperMobileAssets,
   validateUploadedWallpaperImage,
   WallpaperAlreadyExistsError,
 } from "@/lib/pipeline/ingest";
@@ -37,6 +38,9 @@ export async function PATCH(
 
     if (fields.fileBuffer) {
       await validateUploadedWallpaperImage(fields.fileBuffer);
+      if (fields.mobileFileBuffer) {
+        await validateUploadedWallpaperImage(fields.mobileFileBuffer);
+      }
       const storage = getStorageDriver();
 
       const existing = await prisma.wallpaper.findUnique({
@@ -65,6 +69,7 @@ export async function PATCH(
         format: fields.format,
         published: fields.published,
         mobileOnly: fields.mobileOnly,
+        mobileBuffer: fields.mobileFileBuffer,
         force: true,
       });
 
@@ -78,11 +83,18 @@ export async function PATCH(
           categoryName: fields.categoryName,
           published: fields.published,
           mobileOnly: fields.mobileOnly,
+          hasSeparateMobile: Boolean(
+            fields.mobileFileBuffer && !fields.mobileOnly
+          ),
         },
         ip: getClientIp(req),
       });
 
       return NextResponse.json({ ok: true, wallpaper: result });
+    }
+
+    if (fields.mobileFileBuffer) {
+      await validateUploadedWallpaperImage(fields.mobileFileBuffer);
     }
 
     const updated = await updateWallpaperMetadata({
@@ -106,9 +118,21 @@ export async function PATCH(
       );
     }
 
+    if (fields.mobileFileBuffer && !updated.mobileOnly) {
+      await updateWallpaperMobileAssets({
+        prisma,
+        storage: getStorageDriver(),
+        wallpaperId: id,
+        mobileBuffer: fields.mobileFileBuffer,
+        format: fields.format,
+      });
+    }
+
     await writeAdminAuditLog({
       adminEmail: admin.email,
-      action: "wallpaper.update_metadata",
+      action: fields.mobileFileBuffer
+        ? "wallpaper.update_with_mobile_image"
+        : "wallpaper.update_metadata",
       target: updated.slug,
       metadata: {
         wallpaperId: updated.id,
@@ -149,6 +173,8 @@ export async function DELETE(
       title: true,
       previewKey: true,
       thumbnailKey: true,
+      mobilePreviewKey: true,
+      mobileThumbnailKey: true,
       files: {
         select: { storageKey: true },
       },
@@ -189,6 +215,12 @@ export async function DELETE(
   }
   if (existing.thumbnailKey) {
     deleteTasks.push(storage.deleteObject("public", existing.thumbnailKey));
+  }
+  if (existing.mobilePreviewKey) {
+    deleteTasks.push(storage.deleteObject("public", existing.mobilePreviewKey));
+  }
+  if (existing.mobileThumbnailKey) {
+    deleteTasks.push(storage.deleteObject("public", existing.mobileThumbnailKey));
   }
   for (const f of existing.files) {
     deleteTasks.push(storage.deleteObject("private", f.storageKey));

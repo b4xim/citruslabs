@@ -133,7 +133,12 @@ export default async function MobileWallpapersPage({
         ) : (
           <div className="mt-8 grid grid-cols-2 gap-4 sm:grid-cols-3 lg:grid-cols-4 xl:grid-cols-5">
             {wallpapers.map((wp) => (
-              <WallpaperCard key={wp.id} wallpaper={wp} aspect="portrait" />
+              <WallpaperCard
+                key={wp.id}
+                wallpaper={wp}
+                aspect="portrait"
+                preferMobilePreview
+              />
             ))}
           </div>
         )}

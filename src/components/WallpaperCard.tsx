@@ -5,6 +5,7 @@ import { PublicWallpaperSummary } from "@/lib/catalog";
 interface WallpaperCardProps {
   wallpaper: PublicWallpaperSummary;
   aspect?: "landscape" | "portrait";
+  preferMobilePreview?: boolean;
 }
 
 const TIER_BADGE: Record<
@@ -31,16 +32,34 @@ const TIER_BADGE: Record<
 export function WallpaperCard({
   wallpaper,
   aspect = "landscape",
+  preferMobilePreview = false,
 }: WallpaperCardProps) {
   const badge = TIER_BADGE[wallpaper.tierRequired];
-  const imgSrc =
-    aspect === "portrait"
+  const hasCustomMobile = Boolean(
+    wallpaper.mobilePreviewUrl || wallpaper.mobileThumbnailUrl
+  );
+  const imgSrc = preferMobilePreview
+    ? aspect === "portrait"
+      ? (wallpaper.mobilePreviewUrl ??
+        wallpaper.mobileThumbnailUrl ??
+        wallpaper.previewUrl ??
+        wallpaper.thumbnailUrl)
+      : (wallpaper.mobileThumbnailUrl ??
+        wallpaper.mobilePreviewUrl ??
+        wallpaper.thumbnailUrl ??
+        wallpaper.previewUrl)
+    : aspect === "portrait"
       ? (wallpaper.previewUrl ?? wallpaper.thumbnailUrl)
       : (wallpaper.thumbnailUrl ?? wallpaper.previewUrl);
 
+  const detailHref =
+    preferMobilePreview && hasCustomMobile
+      ? `/gallery/${wallpaper.slug}?view=mobile`
+      : `/gallery/${wallpaper.slug}`;
+
   return (
     <Link
-      href={`/gallery/${wallpaper.slug}`}
+      href={detailHref}
       className="group flex flex-col overflow-hidden rounded-[22px] border border-white/[0.08] bg-[#151515] transition-all duration-300 hover:-translate-y-1 hover:border-white/20"
     >
       <div
@@ -77,7 +96,7 @@ export function WallpaperCard({
             )}
             {badge.label}
           </span>
-          {wallpaper.mobileOnly && (
+          {(wallpaper.mobileOnly || hasCustomMobile) && (
             <span className="inline-flex items-center gap-1 rounded-full border border-white/15 bg-black/65 px-2.5 py-1 text-[11px] font-medium text-neutral-200 backdrop-blur-md">
               <Smartphone className="h-3 w-3 text-[#FF7038]" />
               Mobile

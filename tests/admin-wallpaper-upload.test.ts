@@ -210,6 +210,67 @@ describe("Admin wallpaper upload validation & ingestion", () => {
     });
     expect(mobileResult.variantCount).toBe(2);
     expect(mobileFileUpsert).toHaveBeenCalledTimes(2);
+
+    // Dual-image wallpaper: orange desktop source + blue mobile source
+    const blueMobileBuf = await sharp({
+      create: {
+        width: 120,
+        height: 200,
+        channels: 3,
+        background: { r: 25, g: 85, b: 220 },
+      },
+    })
+      .jpeg()
+      .toBuffer();
+
+    const dualWpUpsert = vi.fn(async () => ({ id: "wp_dual" }));
+    const dualFileUpsert = vi.fn(async () => ({}));
+    const dualPrisma = {
+      wallpaper: { findUnique: vi.fn(async () => null) },
+      category: { upsert: vi.fn(async () => ({ id: "cat_1" })) },
+      tag: { upsert: vi.fn(async () => ({ id: "tag_1" })) },
+      $transaction: async (fn: (tx: unknown) => Promise<unknown>) =>
+        fn({
+          wallpaper: { upsert: dualWpUpsert, update: dualWpUpsert },
+          wallpaperTag: { deleteMany: vi.fn(), createMany: vi.fn() },
+          wallpaperFile: { upsert: dualFileUpsert },
+        }),
+    } as never;
+
+    const dualResult = await ingestWallpaperAsset({
+      prisma: dualPrisma,
+      storage,
+      sourceBuffer: imgBuf,
+      mobileBuffer: blueMobileBuf,
+      title: "Dual Ocean Sunset",
+      categoryName: "Coastal & Maritime",
+      tags: ["ocean"],
+      tierRequired: "PRO",
+      mobileOnly: false,
+      format: "jpg",
+      published: true,
+    });
+    expect(dualResult.variantCount).toBe(5);
+    expect(
+      await storage.exists("public", "previews/dual-ocean-sunset-mobile-preview.webp")
+    ).toBe(true);
+    expect(
+      await storage.exists("public", "thumbnails/dual-ocean-sunset-mobile-thumb.webp")
+    ).toBe(true);
+
+    // Verify phone_9_16 variant comes from blueMobileBuf (predominantly blue), while laptop comes from orange imgBuf
+    const phoneObj = await storage.getObject(
+      "private",
+      "wallpapers/dual-ocean-sunset/phone_9_16.jpg"
+    );
+    const laptopObj = await storage.getObject(
+      "private",
+      "wallpapers/dual-ocean-sunset/laptop_16_9.jpg"
+    );
+    const phoneStats = await sharp(phoneObj.body).stats();
+    const laptopStats = await sharp(laptopObj.body).stats();
+    expect(phoneStats.channels[2].mean).toBeGreaterThan(phoneStats.channels[0].mean);
+    expect(laptopStats.channels[0].mean).toBeGreaterThan(laptopStats.channels[2].mean);
   });
 
   it("deletes a wallpaper, removes its stored files, and strips homepage showcase pins", async () => {
@@ -225,6 +286,18 @@ describe("Admin wallpaper upload validation & ingestion", () => {
       visibility: "public",
       key: "thumbnails/old-thumb.webp",
       body: Buffer.from("thumb"),
+      contentType: "image/webp",
+    });
+    await storage.putObject({
+      visibility: "public",
+      key: "previews/old-mobile-preview.webp",
+      body: Buffer.from("mpreview"),
+      contentType: "image/webp",
+    });
+    await storage.putObject({
+      visibility: "public",
+      key: "thumbnails/old-mobile-thumb.webp",
+      body: Buffer.from("mthumb"),
       contentType: "image/webp",
     });
     await storage.putObject({
@@ -277,6 +350,8 @@ describe("Admin wallpaper upload validation & ingestion", () => {
         title: "Old Study",
         previewKey: "previews/old-preview.webp",
         thumbnailKey: "thumbnails/old-thumb.webp",
+        mobilePreviewKey: "previews/old-mobile-preview.webp",
+        mobileThumbnailKey: "thumbnails/old-mobile-thumb.webp",
         files: [{ storageKey: "wallpapers/old/laptop.jpg" }],
       } as never);
     const deleteWpSpy = vi
@@ -311,6 +386,12 @@ describe("Admin wallpaper upload validation & ingestion", () => {
       });
       expect(await storage.exists("public", "previews/old-preview.webp")).toBe(false);
       expect(await storage.exists("public", "thumbnails/old-thumb.webp")).toBe(false);
+      expect(
+        await storage.exists("public", "previews/old-mobile-preview.webp")
+      ).toBe(false);
+      expect(
+        await storage.exists("public", "thumbnails/old-mobile-thumb.webp")
+      ).toBe(false);
       expect(await storage.exists("private", "wallpapers/old/laptop.jpg")).toBe(false);
       expect(auditSpy).toHaveBeenCalledTimes(1);
     } finally {

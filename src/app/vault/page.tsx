@@ -140,7 +140,24 @@ export default async function VaultPage({ searchParams }: VaultPageProps) {
                 userTier: user.tier,
                 requiredTier: wp.tierRequired,
               });
-              const imgSrc = wp.thumbnailUrl ?? wp.previewUrl;
+              const hasCustomMobile = Boolean(
+                wp.mobileThumbnailUrl || wp.mobilePreviewUrl
+              );
+              const preferMobile = Boolean(
+                mobileOnly ||
+                  deviceType === "PHONE_9_16" ||
+                  deviceType === "LOCK_SCREEN"
+              );
+              const imgSrc = preferMobile
+                ? (wp.mobileThumbnailUrl ??
+                  wp.mobilePreviewUrl ??
+                  wp.thumbnailUrl ??
+                  wp.previewUrl)
+                : (wp.thumbnailUrl ?? wp.previewUrl);
+              const detailHref =
+                preferMobile && hasCustomMobile
+                  ? `/gallery/${wp.slug}?view=mobile`
+                  : `/gallery/${wp.slug}`;
 
               return (
                 <div
@@ -148,8 +165,10 @@ export default async function VaultPage({ searchParams }: VaultPageProps) {
                   className="group flex flex-col overflow-hidden rounded-[22px] border border-white/[0.08] bg-[#151515] transition-all duration-300 hover:-translate-y-1 hover:border-white/20"
                 >
                   <Link
-                    href={`/gallery/${wp.slug}`}
-                    className="relative aspect-[4/3] w-full overflow-hidden bg-[#101010]"
+                    href={detailHref}
+                    className={`relative w-full overflow-hidden bg-[#101010] ${
+                      preferMobile ? "aspect-[9/16]" : "aspect-[4/3]"
+                    }`}
                   >
                     {imgSrc ? (
                       <img
@@ -188,7 +207,7 @@ export default async function VaultPage({ searchParams }: VaultPageProps) {
                           ? "Pro Required"
                           : "Starter Required"}
                       </span>
-                      {wp.mobileOnly && (
+                      {(wp.mobileOnly || hasCustomMobile) && (
                         <span className="inline-flex items-center gap-1 rounded-full border border-white/15 bg-black/70 px-2 py-1 text-[11px] font-medium text-neutral-200 backdrop-blur-md">
                           <Smartphone className="h-3 w-3 text-[#FF7038]" />
                           Mobile

@@ -6,6 +6,7 @@ import { Footer } from "@/components/Footer";
 import { Navbar } from "@/components/Navbar";
 import { PillButton } from "@/components/PillButton";
 import { VaultVariantActions } from "@/components/VaultVariantActions";
+import { WallpaperDetailPreview } from "@/components/WallpaperDetailPreview";
 import { canAccessWallpaperTier } from "@/lib/auth/entitlements";
 import { getCurrentUser } from "@/lib/auth/session";
 import { getPublicWallpaperBySlug } from "@/lib/catalog";
@@ -20,10 +21,12 @@ function formatBytes(bytes: number): string {
 
 export default async function WallpaperDetailPage({
   params,
+  searchParams,
 }: {
   params: Promise<{ slug: string }>;
+  searchParams: Promise<{ view?: string }>;
 }) {
-  const { slug } = await params;
+  const [{ slug }, sp] = await Promise.all([params, searchParams]);
   const [wallpaper, user] = await Promise.all([
     getPublicWallpaperBySlug(slug),
     getCurrentUser(),
@@ -80,22 +83,13 @@ export default async function WallpaperDetailPage({
         <div className="mt-6 grid gap-8 lg:grid-cols-12">
           {/* Watermarked Preview Frame */}
           <div className="lg:col-span-7">
-            <div className="relative overflow-hidden rounded-[26px] border border-white/10 bg-[#141414]">
-              {wallpaper.previewUrl ? (
-                <img
-                  src={wallpaper.previewUrl}
-                  alt={`${wallpaper.title} — watermarked preview`}
-                  className="h-auto w-full object-cover"
-                />
-              ) : (
-                <div
-                  className="aspect-[16/10] w-full"
-                  style={{
-                    background: `linear-gradient(135deg, #161616 0%, ${wallpaper.dominantHex} 60%, #0b0b0b 100%)`,
-                  }}
-                />
-              )}
-            </div>
+            <WallpaperDetailPreview
+              title={wallpaper.title}
+              dominantHex={wallpaper.dominantHex}
+              desktopUrl={wallpaper.previewUrl}
+              mobileUrl={wallpaper.mobilePreviewUrl}
+              initialView={sp.view === "mobile" ? "mobile" : "desktop"}
+            />
             <p className="mt-3 text-xs text-neutral-500">
               Showing compressed, watermarked public preview. Full-resolution
               master files are stored privately and delivered via 5–10 minute

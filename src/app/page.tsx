@@ -141,7 +141,9 @@ export default async function HomePage() {
   const mobileItems = resolveMobileWallpapers(dbWallpapers, 6).map(
     (wp, idx) => ({
       key: wp.id,
-      href: `/gallery/${wp.slug}`,
+      href: wp.mobilePreviewUrl
+        ? `/gallery/${wp.slug}?view=mobile`
+        : `/gallery/${wp.slug}`,
       title: wp.title,
       category: wp.category.name,
       tierLabel:
@@ -151,6 +153,8 @@ export default async function HomePage() {
             ? "Starter"
             : "Pro",
       image:
+        wp.mobilePreviewUrl ??
+        wp.mobileThumbnailUrl ??
         wp.previewUrl ??
         wp.thumbnailUrl ??
         FALLBACK_SHOWCASE[idx % FALLBACK_SHOWCASE.length].image,

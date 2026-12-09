@@ -36,6 +36,9 @@ export async function POST(req: NextRequest) {
     }
 
     await validateUploadedWallpaperImage(fields.fileBuffer);
+    if (fields.mobileFileBuffer) {
+      await validateUploadedWallpaperImage(fields.mobileFileBuffer);
+    }
     const storage = getStorageDriver();
 
     const result = await ingestWallpaperAsset({
@@ -52,6 +55,7 @@ export async function POST(req: NextRequest) {
       format: fields.format,
       published: fields.published,
       mobileOnly: fields.mobileOnly,
+      mobileBuffer: fields.mobileFileBuffer,
       force: true,
       failIfExists: true,
     });
@@ -67,6 +71,7 @@ export async function POST(req: NextRequest) {
         format: fields.format,
         published: fields.published,
         mobileOnly: fields.mobileOnly,
+        hasSeparateMobile: Boolean(fields.mobileFileBuffer && !fields.mobileOnly),
         variantCount: result.variantCount,
       },
       ip: getClientIp(req),

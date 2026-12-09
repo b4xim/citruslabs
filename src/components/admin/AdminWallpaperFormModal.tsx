@@ -16,6 +16,7 @@ export interface EditableWallpaperRow {
   published: boolean;
   mobileOnly?: boolean;
   thumbnailUrl: string | null;
+  mobileThumbnailUrl?: string | null;
 }
 
 interface AdminWallpaperFormModalProps {
@@ -74,6 +75,10 @@ export function AdminWallpaperFormButton({
   );
   const [file, setFile] = useState<File | null>(null);
   const [previewObjectUrl, setPreviewObjectUrl] = useState<string | null>(null);
+  const [mobileFile, setMobileFile] = useState<File | null>(null);
+  const [mobilePreviewObjectUrl, setMobilePreviewObjectUrl] = useState<
+    string | null
+  >(null);
   const [loading, setLoading] = useState(false);
   const [error, setError] = useState("");
 
@@ -82,8 +87,11 @@ export function AdminWallpaperFormButton({
       if (previewObjectUrl) {
         URL.revokeObjectURL(previewObjectUrl);
       }
+      if (mobilePreviewObjectUrl) {
+        URL.revokeObjectURL(mobilePreviewObjectUrl);
+      }
     };
-  }, [previewObjectUrl]);
+  }, [previewObjectUrl, mobilePreviewObjectUrl]);
 
   function resetFormForOpen() {
     setTitle(initial?.title ?? "");
@@ -108,6 +116,11 @@ export function AdminWallpaperFormButton({
     if (previewObjectUrl) {
       URL.revokeObjectURL(previewObjectUrl);
       setPreviewObjectUrl(null);
+    }
+    setMobileFile(null);
+    if (mobilePreviewObjectUrl) {
+      URL.revokeObjectURL(mobilePreviewObjectUrl);
+      setMobilePreviewObjectUrl(null);
     }
     setError("");
     setOpen(true);
@@ -135,6 +148,17 @@ export function AdminWallpaperFormButton({
           .replace(/\b\w/g, (c) => c.toUpperCase());
         handleTitleChange(baseName);
       }
+    }
+  }
+
+  function handleMobileFileChange(nextFile: File | null) {
+    if (mobilePreviewObjectUrl) {
+      URL.revokeObjectURL(mobilePreviewObjectUrl);
+      setMobilePreviewObjectUrl(null);
+    }
+    setMobileFile(nextFile);
+    if (nextFile) {
+      setMobilePreviewObjectUrl(URL.createObjectURL(nextFile));
     }
   }
 
@@ -183,6 +207,9 @@ export function AdminWallpaperFormButton({
       if (file) {
         formData.append("file", file);
       }
+      if (mobileFile && !mobileOnly) {
+        formData.append("mobileFile", mobileFile);
+      }
 
       const endpoint =
         mode === "create"
@@ -209,6 +236,8 @@ export function AdminWallpaperFormButton({
   }
 
   const activePreviewSrc = previewObjectUrl ?? initial?.thumbnailUrl ?? null;
+  const activeMobilePreviewSrc =
+    mobilePreviewObjectUrl ?? initial?.mobileThumbnailUrl ?? null;
 
   return (
     <>
@@ -298,6 +327,51 @@ export function AdminWallpaperFormButton({
                   )}
                 </div>
               </div>
+
+              {/* Optional Separate Mobile Artwork */}
+              {!mobileOnly && (
+                <div>
+                  <label className="block text-xs font-medium text-neutral-300">
+                    Separate Mobile Artwork (optional — leave empty to auto-resize from main artwork)
+                  </label>
+
+                  <div className="mt-2 flex flex-col gap-4 sm:flex-row sm:items-center">
+                    <label className="flex flex-1 cursor-pointer flex-col items-center justify-center rounded-xl border border-dashed border-white/15 bg-[#0B0B0B] px-4 py-4 text-center transition-colors hover:border-[#FF5416]/70">
+                      <ImagePlus className="h-4 w-4 text-[#FF7038]" />
+                      <span className="mt-1.5 text-xs font-medium text-white">
+                        {mobileFile
+                          ? mobileFile.name
+                          : initial?.mobileThumbnailUrl
+                          ? "Replace separate mobile image"
+                          : "Choose vertical mobile image (optional)"}
+                      </span>
+                      <span className="mt-1 text-[11px] text-neutral-500">
+                        {mobileFile
+                          ? `${(mobileFile.size / (1024 * 1024)).toFixed(2)} MB · used for Phone 4K, Lock Screen & mobile preview`
+                          : "Used for Phone 4K (9:16), Lock Screen, and /mobile preview"}
+                      </span>
+                      <input
+                        type="file"
+                        accept="image/jpeg,image/png,image/webp,image/tiff,image/avif"
+                        onChange={(e) =>
+                          handleMobileFileChange(e.target.files?.[0] ?? null)
+                        }
+                        className="sr-only"
+                      />
+                    </label>
+
+                    {activeMobilePreviewSrc && (
+                      <div className="h-28 w-16 shrink-0 overflow-hidden rounded-xl border border-white/15 bg-[#0B0B0B]">
+                        <img
+                          src={activeMobilePreviewSrc}
+                          alt="Mobile artwork preview"
+                          className="h-full w-full object-cover"
+                        />
+                      </div>
+                    )}
+                  </div>
+                </div>
+              )}
 
               {/* Title & Slug */}
               <div className="grid gap-4 sm:grid-cols-2">
@@ -448,7 +522,7 @@ export function AdminWallpaperFormButton({
                   </select>
                 </div>
 
-                {(mode === "create" || file) && (
+                {(mode === "create" || file || mobileFile) && (
                   <div>
                     <label
                       htmlFor="wp-format"
@@ -569,10 +643,10 @@ export function AdminWallpaperFormButton({
                 >
                   {loading && <Loader2 className="h-3.5 w-3.5 animate-spin" />}
                   {loading
-                    ? file
+                    ? file || mobileFile
                       ? mobileOnly
                         ? "Processing 2 mobile variants..."
-                        : "Processing 5 variants..."
+                        : "Processing variants..."
                       : "Saving..."
                     : mode === "create"
                     ? "Upload & Publish"

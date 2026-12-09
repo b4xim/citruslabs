@@ -47,6 +47,7 @@ export default async function AdminLibraryPage({
           orientation: "LANDSCAPE" | "ULTRAWIDE" | "PORTRAIT" | "SQUARE";
           color_family: string;
           thumbnail_key: string | null;
+          mobile_thumbnail_key: string | null;
           category_name: string;
           tag_names: string[];
           storage_bytes: bigint;
@@ -64,6 +65,7 @@ export default async function AdminLibraryPage({
           w."orientation"::text AS orientation,
           w."color_family"::text AS color_family,
           w."thumbnail_key",
+          w."mobile_thumbnail_key",
           c."name" AS category_name,
           COALESCE(
             ARRAY_AGG(t."name" ORDER BY t."name") FILTER (WHERE t."name" IS NOT NULL),
@@ -220,6 +222,9 @@ export default async function AdminLibraryPage({
                 const thumbUrl = r.thumbnail_key
                   ? storage.getPublicUrl(r.thumbnail_key)
                   : null;
+                const mobileThumbUrl = r.mobile_thumbnail_key
+                  ? storage.getPublicUrl(r.mobile_thumbnail_key)
+                  : null;
                 return (
                   <tr key={r.wallpaper_id} className="text-neutral-200">
                     <td className="py-2.5 pr-4">
@@ -236,11 +241,15 @@ export default async function AdminLibraryPage({
                         <div>
                           <div className="flex items-center gap-2">
                             <p className="font-medium text-white">{r.title}</p>
-                            {r.mobile_only && (
+                            {r.mobile_only ? (
                               <span className="rounded-full border border-[#FF5416]/40 bg-[#FF5416]/15 px-2 py-0.5 text-[10px] font-medium text-[#FFB396]">
                                 Mobile
                               </span>
-                            )}
+                            ) : r.mobile_thumbnail_key ? (
+                              <span className="rounded-full border border-white/15 bg-white/10 px-2 py-0.5 text-[10px] font-medium text-neutral-200">
+                                Dual Mobile
+                              </span>
+                            ) : null}
                           </div>
                           <p className="text-[11px] text-neutral-500">
                             /{r.slug}
@@ -283,6 +292,7 @@ export default async function AdminLibraryPage({
                             published: r.published,
                             mobileOnly: r.mobile_only,
                             thumbnailUrl: thumbUrl,
+                            mobileThumbnailUrl: mobileThumbUrl,
                           }}
                         />
                         <DeleteWallpaperButton

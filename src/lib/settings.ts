@@ -156,12 +156,13 @@ export function resolveFreeSampleWallpapers<T extends { tierRequired: string }>(
 }
 
 /**
- * Selects strictly mobile-only published wallpapers for the dedicated Mobile homepage showcase.
+ * Selects published wallpapers marked mobile-only or carrying a dedicated mobile artwork.
  */
-export function resolveMobileWallpapers<T extends { mobileOnly: boolean }>(
-  wallpapers: T[],
-  maxItems = 6
-): T[] {
+export function resolveMobileWallpapers<
+  T extends { mobileOnly: boolean; mobilePreviewUrl?: string | null },
+>(wallpapers: T[], maxItems = 6): T[] {
   if (maxItems <= 0) return [];
-  return wallpapers.filter((wp) => wp.mobileOnly).slice(0, maxItems);
+  return wallpapers
+    .filter((wp) => wp.mobileOnly || Boolean(wp.mobilePreviewUrl))
+    .slice(0, maxItems);
 }
