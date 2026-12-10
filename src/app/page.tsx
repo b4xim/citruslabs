@@ -13,6 +13,7 @@ import { detectRegionPaymentHint, getActiveTierPricesTable } from "@/lib/payment
 import {
   DEFAULT_HERO_IMAGE_URL,
   getHomepageMediaSettings,
+  getOfferSettings,
   resolveFreeSampleWallpapers,
   resolveHomepageShowcase,
   resolveMobileWallpapers,
@@ -94,10 +95,11 @@ const FAQS = [
 export default async function HomePage() {
   const reqHeaders = await headers();
   const hint = detectRegionPaymentHint(reqHeaders);
-  const [prices, user, homepageSettings] = await Promise.all([
+  const [prices, user, homepageSettings, offer] = await Promise.all([
     getActiveTierPricesTable(),
     getCurrentUser(),
     getHomepageMediaSettings(),
+    getOfferSettings(),
   ]);
 
   let dbWallpapers: Awaited<ReturnType<typeof getPublicWallpapers>> = [];
@@ -512,7 +514,11 @@ export default async function HomePage() {
       </section>
 
       {/* PRICING — Interactive USD / INR Method Selector */}
-      <PricingSection prices={prices} defaultMethod={hint.suggestedMethod} />
+      <PricingSection
+        prices={prices}
+        defaultMethod={hint.suggestedMethod}
+        offer={offer}
+      />
 
       {/* FAQ */}
       <section id="faq" className="mx-auto max-w-6xl px-6 pt-28 sm:pt-36 lg:max-w-[1800px] lg:px-12 xl:px-16">

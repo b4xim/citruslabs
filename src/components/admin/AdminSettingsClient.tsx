@@ -15,6 +15,9 @@ import {
   AdminHomepageSettingsCard,
   HomepageWallpaperOption,
 } from "./AdminHomepageSettingsCard";
+import { AdminOfferSettingsCard } from "./AdminOfferSettingsCard";
+import type { TierPriceTable } from "@/lib/payments/pricing";
+import type { OfferSettings } from "@/lib/settings";
 
 export interface AdminUserSummary {
   id: string;
@@ -29,6 +32,8 @@ export interface AdminUserSummary {
 
 interface AdminSettingsClientProps {
   apiBasePath: string;
+  offerSettings: OfferSettings;
+  actualPrices: TierPriceTable;
   homepageSettings: {
     heroImageUrl: string | null;
     defaultHeroUrl: string;
@@ -51,6 +56,8 @@ interface AdminSettingsClientProps {
 
 export function AdminSettingsClient({
   apiBasePath,
+  offerSettings,
+  actualPrices,
   homepageSettings,
   publishedWallpapers,
   currentAdmin,
@@ -251,6 +258,12 @@ export function AdminSettingsClient({
 
   return (
     <div className="space-y-8">
+      <AdminOfferSettingsCard
+        apiBasePath={apiBasePath}
+        initialOffer={offerSettings}
+        actualPrices={actualPrices}
+      />
+
       <AdminHomepageSettingsCard
         apiBasePath={apiBasePath}
         initialHeroUrl={homepageSettings.heroImageUrl}

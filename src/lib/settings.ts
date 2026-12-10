@@ -166,3 +166,92 @@ export function resolveMobileWallpapers<
     .filter((wp) => wp.mobileOnly || Boolean(wp.mobilePreviewUrl))
     .slice(0, maxItems);
 }
+
+export const DEFAULT_OFFER_BADGE = "Earlybird Discount";
+export const DEFAULT_OFFER_BANNER_TEXT =
+  "Limited-Time Earlybird Offer — Save up to 40% on Starter & Pro Vault";
+
+export interface OfferSettings {
+  offerEnabled: boolean;
+  offerBadge: string;
+  offerBannerText: string;
+  compareAt: {
+    STARTER: { USD: number | null; INR: number | null };
+    PRO: { USD: number | null; INR: number | null };
+  };
+  dismissKey: string;
+}
+
+export function computeDiscountPercent(
+  compareAtMinor: number | null | undefined,
+  actualMinor: number
+): number | null {
+  if (
+    typeof compareAtMinor !== "number" ||
+    !Number.isFinite(compareAtMinor) ||
+    actualMinor <= 0 ||
+    compareAtMinor <= actualMinor
+  ) {
+    return null;
+  }
+  const pct = Math.round(((compareAtMinor - actualMinor) / compareAtMinor) * 100);
+  return pct > 0 ? pct : null;
+}
+
+export function getDefaultOfferSettings(): OfferSettings {
+  return {
+    offerEnabled: false,
+    offerBadge: DEFAULT_OFFER_BADGE,
+    offerBannerText: DEFAULT_OFFER_BANNER_TEXT,
+    compareAt: {
+      STARTER: { USD: null, INR: null },
+      PRO: { USD: null, INR: null },
+    },
+    dismissKey: "default:0",
+  };
+}
+
+export async function getOfferSettings(): Promise<OfferSettings> {
+  try {
+    if (!prisma?.siteSettings) {
+      return getDefaultOfferSettings();
+    }
+    const row = await prisma.siteSettings.findUnique({
+      where: { id: "default" },
+      select: {
+        offerEnabled: true,
+        offerBadge: true,
+        offerBannerText: true,
+        offerStarterCompareUsd: true,
+        offerProCompareUsd: true,
+        offerStarterCompareInr: true,
+        offerProCompareInr: true,
+        updatedAt: true,
+      },
+    });
+    if (!row) {
+      return getDefaultOfferSettings();
+    }
+    const offerBannerText =
+      row.offerBannerText?.trim() || DEFAULT_OFFER_BANNER_TEXT;
+    const offerBadge = row.offerBadge?.trim() || DEFAULT_OFFER_BADGE;
+    return {
+      offerEnabled: Boolean(row.offerEnabled),
+      offerBadge,
+      offerBannerText,
+      compareAt: {
+        STARTER: {
+          USD: row.offerStarterCompareUsd ?? null,
+          INR: row.offerStarterCompareInr ?? null,
+        },
+        PRO: {
+          USD: row.offerProCompareUsd ?? null,
+          INR: row.offerProCompareInr ?? null,
+        },
+      },
+      dismissKey: `${offerBannerText}:${row.updatedAt?.getTime() ?? 0}`,
+    };
+  } catch {
+    return getDefaultOfferSettings();
+  }
+}

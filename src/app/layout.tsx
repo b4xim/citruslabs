@@ -6,9 +6,10 @@ import "@fontsource/plus-jakarta-sans/600.css";
 import "@fontsource/plus-jakarta-sans/700.css";
 import { ConsentAndTracker } from "@/components/ConsentAndTracker";
 import { MaintenanceScreen } from "@/components/MaintenanceScreen";
+import { PromoOfferBanner } from "@/components/PromoOfferBanner";
 import { PwaServiceWorkerRegister } from "@/components/PwaServiceWorkerRegister";
 import { getAdminUiBasePath, isRequestOnAdminHost } from "@/lib/admin/gate";
-import { getSiteMaintenanceState } from "@/lib/settings";
+import { getOfferSettings, getSiteMaintenanceState } from "@/lib/settings";
 import "./globals.css";
 
 export const viewport: Viewport = {
@@ -102,14 +103,23 @@ export default async function RootLayout({
 }: Readonly<{
   children: React.ReactNode;
 }>) {
-  const maintenance = await getSiteMaintenanceState();
-  let showMaintenance = false;
+  const [maintenance, offer] = await Promise.all([
+    getSiteMaintenanceState(),
+    getOfferSettings(),
+  ]);
 
-  if (maintenance.maintenanceMode) {
+  let onAdminHost = false;
+  try {
     const reqHeaders = await headers();
     const host = reqHeaders.get("x-forwarded-host") ?? reqHeaders.get("host");
-    showMaintenance = !isRequestOnAdminHost(host, process.env.ADMIN_HOST);
+    onAdminHost = isRequestOnAdminHost(host, process.env.ADMIN_HOST);
+  } catch {
+    onAdminHost = false;
   }
+
+  const showMaintenance = maintenance.maintenanceMode && !onAdminHost;
+  const showPromoBanner =
+    !showMaintenance && !onAdminHost && offer.offerEnabled && Boolean(offer.offerBannerText);
 
   return (
     <html lang="en" className="dark" suppressHydrationWarning>
@@ -121,6 +131,13 @@ export default async function RootLayout({
           <MaintenanceScreen message={maintenance.maintenanceMessage} />
         ) : (
           <>
+            {showPromoBanner && (
+              <PromoOfferBanner
+                badge={offer.offerBadge}
+                text={offer.offerBannerText}
+                dismissKey={offer.dismissKey}
+              />
+            )}
             {children}
             <ConsentAndTracker />
           </>

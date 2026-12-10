@@ -392,14 +392,21 @@ model AdminUser {
 }
 
 model SiteSettings {
-  id                   String   @id @default("default")
-  maintenanceMode      Boolean  @default(false) @map("maintenance_mode")
-  maintenanceMessage   String   @default("CitrusLabs is undergoing scheduled maintenance. Please check back shortly.") @map("maintenance_message")
-  heroImageUrl         String?  @map("hero_image_url")
-  heroImageKey         String?  @map("hero_image_key")
-  showcaseWallpaperIds String[] @default([]) @map("showcase_wallpaper_ids")
-  updatedBy            String?  @map("updated_by")
-  updatedAt            DateTime @updatedAt @map("updated_at")
+  id                     String   @id @default("default")
+  maintenanceMode        Boolean  @default(false) @map("maintenance_mode")
+  maintenanceMessage     String   @default("CitrusLabs is undergoing scheduled maintenance. Please check back shortly.") @map("maintenance_message")
+  heroImageUrl           String?  @map("hero_image_url")
+  heroImageKey           String?  @map("hero_image_key")
+  showcaseWallpaperIds   String[] @default([]) @map("showcase_wallpaper_ids")
+  offerEnabled           Boolean  @default(false) @map("offer_enabled")
+  offerBadge             String   @default("Earlybird Discount") @map("offer_badge")
+  offerBannerText        String   @default("Limited-Time Earlybird Offer — Save up to 40% on Starter & Pro Vault") @map("offer_banner_text")
+  offerStarterCompareUsd Int?     @map("offer_starter_compare_usd")
+  offerProCompareUsd     Int?     @map("offer_pro_compare_usd")
+  offerStarterCompareInr Int?     @map("offer_starter_compare_inr")
+  offerProCompareInr     Int?     @map("offer_pro_compare_inr")
+  updatedBy              String?  @map("updated_by")
+  updatedAt              DateTime @updatedAt @map("updated_at")
 
   @@map("site_settings")
 }

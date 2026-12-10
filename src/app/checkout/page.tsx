@@ -5,6 +5,7 @@ import { Footer } from "@/components/Footer";
 import { Navbar } from "@/components/Navbar";
 import { getCurrentUser } from "@/lib/auth/session";
 import { detectRegionPaymentHint, getActiveTierPricesTable } from "@/lib/payments";
+import { getOfferSettings } from "@/lib/settings";
 
 export const dynamic = "force-dynamic";
 
@@ -19,9 +20,10 @@ export default async function CheckoutPage({ searchParams }: CheckoutPageProps) 
   const sp = await searchParams;
   const reqHeaders = await headers();
   const hint = detectRegionPaymentHint(reqHeaders);
-  const [prices, user] = await Promise.all([
+  const [prices, user, offer] = await Promise.all([
     getActiveTierPricesTable(),
     getCurrentUser(),
+    getOfferSettings(),
   ]);
 
   const initialTier =
@@ -54,6 +56,7 @@ export default async function CheckoutPage({ searchParams }: CheckoutPageProps) 
           initialMethod={initialMethod}
           initialEmail={user?.email ?? ""}
           regionHintSource={hint.source}
+          offer={offer}
         />
       </section>
 

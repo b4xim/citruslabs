@@ -9,12 +9,14 @@ import {
   PATCH as homepagePatch,
   POST as homepagePost,
 } from "@/app/api/admin/settings/homepage/route";
+import { POST as offerPost } from "@/app/api/admin/settings/offer/route";
 import {
   hashAdminPassword,
   verifyConfiguredAdminPassword,
 } from "@/lib/admin/auth";
 import { prisma } from "@/lib/db";
 import {
+  computeDiscountPercent,
   resolveFreeSampleWallpapers,
   resolveHomepageShowcase,
   resolveMobileWallpapers,
@@ -276,5 +278,30 @@ describe("Admin settings passwords, RBAC, and maintenance mode", () => {
       sessionSpy.mockRestore();
       findManySpy.mockRestore();
     }
+  });
+
+  it("computes promo discount percentages safely and protects /api/admin/settings/offer", async () => {
+    expect(computeDiscountPercent(1500, 900)).toBe(40);
+    expect(computeDiscountPercent(3900, 2400)).toBe(38);
+    expect(computeDiscountPercent(900, 900)).toBeNull();
+    expect(computeDiscountPercent(700, 900)).toBeNull();
+    expect(computeDiscountPercent(null, 900)).toBeNull();
+
+    process.env.ADMIN_HOST = "admin.citruslabs.com";
+    const publicReq = new NextRequest(
+      "https://citruslabs.com/api/admin/settings/offer",
+      {
+        method: "POST",
+        headers: { host: "citruslabs.com", "content-type": "application/json" },
+        body: JSON.stringify({
+          offerEnabled: true,
+          starterCompareUsd: 1500,
+          proCompareUsd: 3900,
+          starterCompareInr: 79900,
+          proCompareInr: 249900,
+        }),
+      }
+    );
+    expect((await offerPost(publicReq)).status).toBe(404);
   });
 });

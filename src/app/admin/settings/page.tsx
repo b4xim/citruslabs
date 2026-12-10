@@ -5,9 +5,11 @@ import { requireVerifiedAdminPage } from "@/lib/admin/auth";
 import { getAdminApiBasePath, getAdminUiBasePath } from "@/lib/admin/gate";
 import { prisma } from "@/lib/db";
 import { getPublicWallpapers } from "@/lib/catalog";
+import { getActiveTierPricesTable } from "@/lib/payments/pricing";
 import {
   DEFAULT_HERO_IMAGE_URL,
   getHomepageMediaSettings,
+  getOfferSettings,
   getSiteMaintenanceState,
 } from "@/lib/settings";
 
@@ -19,29 +21,36 @@ export default async function AdminSettingsPage() {
   const apiBase = getAdminApiBasePath();
   const isSuperAdmin = admin.role === AdminRole.SUPERADMIN;
 
-  const [homepageSettings, publishedWallpapers, superAdminData] =
-    await Promise.all([
-      getHomepageMediaSettings(),
-      getPublicWallpapers({ sort: "newest" }),
-      isSuperAdmin
-        ? Promise.all([
-            getSiteMaintenanceState(),
-            prisma.adminUser.findMany({
-              orderBy: [{ role: "asc" }, { createdAt: "asc" }],
-              select: {
-                id: true,
-                email: true,
-                username: true,
-                role: true,
-                isActive: true,
-                totpEnabled: true,
-                lastLoginAt: true,
-                createdAt: true,
-              },
-            }),
-          ])
-        : Promise.resolve<[null, null]>([null, null]),
-    ]);
+  const [
+    homepageSettings,
+    offerSettings,
+    actualPrices,
+    publishedWallpapers,
+    superAdminData,
+  ] = await Promise.all([
+    getHomepageMediaSettings(),
+    getOfferSettings(),
+    getActiveTierPricesTable(),
+    getPublicWallpapers({ sort: "newest" }),
+    isSuperAdmin
+      ? Promise.all([
+          getSiteMaintenanceState(),
+          prisma.adminUser.findMany({
+            orderBy: [{ role: "asc" }, { createdAt: "asc" }],
+            select: {
+              id: true,
+              email: true,
+              username: true,
+              role: true,
+              isActive: true,
+              totpEnabled: true,
+              lastLoginAt: true,
+              createdAt: true,
+            },
+          }),
+        ])
+      : Promise.resolve<[null, null]>([null, null]),
+  ]);
 
   const [maintenance, adminUsers] = superAdminData;
 
@@ -56,6 +65,8 @@ export default async function AdminSettingsPage() {
     >
       <AdminSettingsClient
         apiBasePath={apiBase}
+        offerSettings={offerSettings}
+        actualPrices={actualPrices}
         homepageSettings={{
           heroImageUrl: homepageSettings.heroImageUrl,
           defaultHeroUrl: DEFAULT_HERO_IMAGE_URL,

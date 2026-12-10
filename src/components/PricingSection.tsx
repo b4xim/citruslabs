@@ -2,13 +2,19 @@ import { Check, Globe2, Smartphone, Sparkles } from "lucide-react";
 import { PillButton } from "@/components/PillButton";
 import { formatCurrencyAmount } from "@/lib/email/templates";
 import type { TierPriceTable } from "@/lib/payments/pricing";
+import { computeDiscountPercent, type OfferSettings } from "@/lib/settings";
 
 interface PricingSectionProps {
   prices: TierPriceTable;
   defaultMethod: "dodo" | "razorpay";
+  offer?: OfferSettings;
 }
 
-export function PricingSection({ prices, defaultMethod }: PricingSectionProps) {
+export function PricingSection({
+  prices,
+  defaultMethod,
+  offer,
+}: PricingSectionProps) {
   const method = defaultMethod;
   const currency = method === "razorpay" ? "INR" : "USD";
 
@@ -17,6 +23,22 @@ export function PricingSection({ prices, defaultMethod }: PricingSectionProps) {
     currency
   );
   const proFormatted = formatCurrencyAmount(prices.PRO[currency], currency);
+
+  const starterCompareMinor = offer?.offerEnabled
+    ? offer.compareAt.STARTER[currency]
+    : null;
+  const starterDiscountPct = computeDiscountPercent(
+    starterCompareMinor,
+    prices.STARTER[currency]
+  );
+
+  const proCompareMinor = offer?.offerEnabled
+    ? offer.compareAt.PRO[currency]
+    : null;
+  const proDiscountPct = computeDiscountPercent(
+    proCompareMinor,
+    prices.PRO[currency]
+  );
 
   return (
     <section id="pricing" className="mx-auto max-w-6xl px-6 pt-28 sm:pt-36 lg:max-w-[1800px] lg:px-12 xl:px-16">
@@ -88,10 +110,22 @@ export function PricingSection({ prices, defaultMethod }: PricingSectionProps) {
         {/* Starter */}
         <div className="studio-card flex flex-col justify-between rounded-[26px] p-7">
           <div>
-            <span className="text-xs font-medium text-neutral-400">
-              Starter
-            </span>
-            <div className="mt-3 flex items-baseline gap-1.5">
+            <div className="flex flex-wrap items-center justify-between gap-2">
+              <span className="text-xs font-medium text-neutral-400">
+                Starter
+              </span>
+              {starterDiscountPct !== null && (
+                <span className="rounded-full border border-[#FF5416]/40 bg-[#FF5416]/15 px-2.5 py-0.5 text-[11px] font-semibold text-[#FF885C]">
+                  {offer?.offerBadge} · Save {starterDiscountPct}%
+                </span>
+              )}
+            </div>
+            <div className="mt-3 flex flex-wrap items-baseline gap-2">
+              {starterDiscountPct !== null && starterCompareMinor !== null && (
+                <span className="text-xl font-medium text-neutral-500 line-through">
+                  {formatCurrencyAmount(starterCompareMinor, currency)}
+                </span>
+              )}
               <span className="text-4xl font-semibold tracking-tight text-white">
                 {starterFormatted}
               </span>
@@ -137,15 +171,22 @@ export function PricingSection({ prices, defaultMethod }: PricingSectionProps) {
         {/* Pro Vault — Vibrant Orange Gradient Card */}
         <div className="pro-gradient-card flex flex-col justify-between rounded-[26px] p-7 shadow-[0_24px_80px_-20px_rgba(255,84,22,0.45)]">
           <div>
-            <div className="flex items-center justify-between">
+            <div className="flex flex-wrap items-center justify-between gap-2">
               <span className="text-xs font-medium text-white/85">
                 Pro Vault
               </span>
               <span className="rounded-full bg-white/20 px-3 py-0.5 text-[11px] font-semibold text-white backdrop-blur-md">
-                Popular
+                {proDiscountPct !== null
+                  ? `${offer?.offerBadge} · Save ${proDiscountPct}%`
+                  : "Popular"}
               </span>
             </div>
-            <div className="mt-3 flex items-baseline gap-1.5">
+            <div className="mt-3 flex flex-wrap items-baseline gap-2">
+              {proDiscountPct !== null && proCompareMinor !== null && (
+                <span className="text-xl font-medium text-white/65 line-through">
+                  {formatCurrencyAmount(proCompareMinor, currency)}
+                </span>
+              )}
               <span className="text-4xl font-semibold tracking-tight text-white">
                 {proFormatted}
               </span>

@@ -6,6 +6,7 @@ import { MembershipTier } from "@prisma/client";
 import { getStoredFirstTouchAttribution } from "@/lib/analytics/client";
 import { formatCurrencyAmount } from "@/lib/email/templates";
 import type { TierPriceTable } from "@/lib/payments/pricing";
+import { computeDiscountPercent, type OfferSettings } from "@/lib/settings";
 
 interface CheckoutClientProps {
   prices: TierPriceTable;
@@ -13,6 +14,7 @@ interface CheckoutClientProps {
   initialMethod: "dodo" | "razorpay";
   initialEmail?: string;
   regionHintSource: string;
+  offer?: OfferSettings;
 }
 
 interface RazorpaySuccessResponse {
@@ -55,6 +57,7 @@ export function CheckoutClient({
   initialMethod,
   initialEmail = "",
   regionHintSource,
+  offer,
 }: CheckoutClientProps) {
   const [tier, setTier] = useState<MembershipTier>(initialTier);
   const method = initialMethod;
@@ -66,6 +69,13 @@ export function CheckoutClient({
   const currency = method === "razorpay" ? "INR" : "USD";
   const amountMinor = prices[tier][currency];
   const formattedPrice = formatCurrencyAmount(amountMinor, currency);
+  const selectedCompareMinor = offer?.offerEnabled
+    ? offer.compareAt[tier === MembershipTier.PRO ? "PRO" : "STARTER"][currency]
+    : null;
+  const selectedDiscountPct = computeDiscountPercent(
+    selectedCompareMinor,
+    amountMinor
+  );
 
   async function handleCheckout(e: React.FormEvent) {
     e.preventDefault();
@@ -224,9 +234,14 @@ export function CheckoutClient({
               ] as const
             ).map((opt) => {
               const active = tier === opt.id;
-              const priceLabel = formatCurrencyAmount(
-                prices[opt.id][currency],
-                currency
+              const optAmount = prices[opt.id][currency];
+              const priceLabel = formatCurrencyAmount(optAmount, currency);
+              const optCompareMinor = offer?.offerEnabled
+                ? offer.compareAt[opt.id === MembershipTier.PRO ? "PRO" : "STARTER"][currency]
+                : null;
+              const optDiscountPct = computeDiscountPercent(
+                optCompareMinor,
+                optAmount
               );
               return (
                 <button
@@ -239,14 +254,26 @@ export function CheckoutClient({
                       : "border-white/10 bg-[#0B0B0B] hover:border-white/25"
                   }`}
                 >
-                  <div className="flex items-center justify-between">
+                  <div className="flex items-center justify-between gap-2">
                     <span className="text-sm font-semibold text-white">
                       {opt.name}
                     </span>
-                    <span className="text-sm font-semibold text-[#FF7038]">
-                      {priceLabel}
-                    </span>
+                    <div className="flex items-baseline gap-1.5">
+                      {optDiscountPct !== null && optCompareMinor !== null && (
+                        <span className="text-xs text-neutral-500 line-through">
+                          {formatCurrencyAmount(optCompareMinor, currency)}
+                        </span>
+                      )}
+                      <span className="text-sm font-semibold text-[#FF7038]">
+                        {priceLabel}
+                      </span>
+                    </div>
                   </div>
+                  {optDiscountPct !== null && (
+                    <span className="mt-1 inline-block rounded-full border border-[#FF5416]/35 bg-[#FF5416]/15 px-2 py-0.5 text-[10px] font-semibold text-[#FF885C]">
+                      {offer?.offerBadge} · Save {optDiscountPct}%
+                    </span>
+                  )}
                   <p className="mt-1.5 text-xs text-neutral-400">{opt.desc}</p>
                 </button>
               );
@@ -377,6 +404,27 @@ export function CheckoutClient({
                   : "Razorpay (UPI, Cards, NetBanking)"}
               </span>
             </div>
+            {selectedDiscountPct !== null && selectedCompareMinor !== null && (
+              <>
+                <div className="flex justify-between text-neutral-400">
+                  <span>Regular price</span>
+                  <span className="line-through">
+                    {formatCurrencyAmount(selectedCompareMinor, currency)}
+                  </span>
+                </div>
+                <div className="flex justify-between text-[#FF7038]">
+                  <span>{offer?.offerBadge}</span>
+                  <span>
+                    -{selectedDiscountPct}% (
+                    {formatCurrencyAmount(
+                      selectedCompareMinor - amountMinor,
+                      currency
+                    )}
+                    )
+                  </span>
+                </div>
+              </>
+            )}
             <div className="flex justify-between text-base font-semibold text-white">
               <span>Total due ({currency})</span>
               <span>{formattedPrice}</span>
