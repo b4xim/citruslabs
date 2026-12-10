@@ -4,7 +4,7 @@ import { AdminShell } from "@/components/admin/AdminShell";
 import { requireVerifiedAdminPage } from "@/lib/admin/auth";
 import { getAdminApiBasePath, getAdminUiBasePath } from "@/lib/admin/gate";
 import { prisma } from "@/lib/db";
-import { getPublicWallpapers } from "@/lib/catalog";
+import { getPublicCategories, getPublicWallpapers } from "@/lib/catalog";
 import { getActiveTierPricesTable } from "@/lib/payments/pricing";
 import {
   DEFAULT_HERO_IMAGE_URL,
@@ -26,12 +26,14 @@ export default async function AdminSettingsPage() {
     offerSettings,
     actualPrices,
     publishedWallpapers,
+    categories,
     superAdminData,
   ] = await Promise.all([
     getHomepageMediaSettings(),
     getOfferSettings(),
     getActiveTierPricesTable(),
     getPublicWallpapers({ sort: "newest" }),
+    getPublicCategories(),
     isSuperAdmin
       ? Promise.all([
           getSiteMaintenanceState(),
@@ -71,7 +73,14 @@ export default async function AdminSettingsPage() {
           heroImageUrl: homepageSettings.heroImageUrl,
           defaultHeroUrl: DEFAULT_HERO_IMAGE_URL,
           showcaseWallpaperIds: homepageSettings.showcaseWallpaperIds,
+          homepageCategorySlugs: homepageSettings.homepageCategorySlugs,
         }}
+        categories={categories.map((c) => ({
+          id: c.id,
+          name: c.name,
+          slug: c.slug,
+          publishedCount: c._count.wallpapers,
+        }))}
         publishedWallpapers={publishedWallpapers.map((wp) => ({
           id: wp.id,
           title: wp.title,

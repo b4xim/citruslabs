@@ -398,6 +398,7 @@ model SiteSettings {
   heroImageUrl           String?  @map("hero_image_url")
   heroImageKey           String?  @map("hero_image_key")
   showcaseWallpaperIds   String[] @default([]) @map("showcase_wallpaper_ids")
+  homepageCategorySlugs  String[] @default([]) @map("homepage_category_slugs")
   offerEnabled           Boolean  @default(false) @map("offer_enabled")
   offerBadge             String   @default("Earlybird Discount") @map("offer_badge")
   offerBannerText        String   @default("Limited-Time Earlybird Offer — Save up to 40% on Starter & Pro Vault") @map("offer_banner_text")

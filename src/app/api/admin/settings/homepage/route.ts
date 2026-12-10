@@ -10,7 +10,10 @@ import {
   validateUploadedWallpaperImage,
 } from "@/lib/pipeline/ingest";
 import { getClientIp } from "@/lib/rate-limit";
-import { DEFAULT_HERO_IMAGE_URL } from "@/lib/settings";
+import {
+  DEFAULT_HERO_IMAGE_URL,
+  HOMEPAGE_CATEGORY_HIDDEN_VALUE,
+} from "@/lib/settings";
 import { getStorageDriver } from "@/lib/storage";
 
 const HomepagePatchSchema = z.discriminatedUnion("action", [
@@ -20,6 +23,12 @@ const HomepagePatchSchema = z.discriminatedUnion("action", [
     wallpaperIds: z
       .array(z.string().trim().min(1))
       .max(6, "Select up to 6 showcase wallpapers."),
+  }),
+  z.object({
+    action: z.literal("set_categories"),
+    categorySlugs: z
+      .array(z.string().trim())
+      .max(2, "Select up to 2 featured homepage categories."),
   }),
 ]);
 
@@ -180,6 +189,64 @@ export async function PATCH(req: NextRequest) {
       ok: true,
       heroImageUrl: DEFAULT_HERO_IMAGE_URL,
       isCustom: false,
+    });
+  }
+
+  if (parsed.data.action === "set_categories") {
+    const rawSlugs = [
+      parsed.data.categorySlugs[0]?.trim() ?? "",
+      parsed.data.categorySlugs[1]?.trim() ?? "",
+    ];
+    const specificSlugs = rawSlugs.filter(
+      (s) => s !== "" && s !== HOMEPAGE_CATEGORY_HIDDEN_VALUE
+    );
+
+    if (specificSlugs.length > 0) {
+      if (new Set(specificSlugs).size !== specificSlugs.length) {
+        return NextResponse.json(
+          { error: "Please choose two different categories for the homepage sections." },
+          { status: 400 }
+        );
+      }
+
+      const foundCategories = await prisma.category.findMany({
+        where: { slug: { in: specificSlugs } },
+        select: { slug: true },
+      });
+      const validSet = new Set(foundCategories.map((c) => c.slug));
+      const invalidSlug = specificSlugs.find((s) => !validSet.has(s));
+      if (invalidSlug) {
+        return NextResponse.json(
+          { error: `Category "${invalidSlug}" does not exist.` },
+          { status: 400 }
+        );
+      }
+    }
+
+    await prisma.siteSettings.upsert({
+      where: { id: "default" },
+      update: {
+        homepageCategorySlugs: rawSlugs,
+        updatedBy: admin.email,
+      },
+      create: {
+        id: "default",
+        homepageCategorySlugs: rawSlugs,
+        updatedBy: admin.email,
+      },
+    });
+
+    await writeAdminAuditLog({
+      adminEmail: admin.email,
+      action: "admin.homepage_categories_updated",
+      target: "site_settings",
+      metadata: { homepageCategorySlugs: rawSlugs },
+      ip: getClientIp(req),
+    });
+
+    return NextResponse.json({
+      ok: true,
+      homepageCategorySlugs: rawSlugs,
     });
   }
 

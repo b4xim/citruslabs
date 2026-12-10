@@ -7,7 +7,7 @@ import { PillButton } from "@/components/PillButton";
 import { PricingSection } from "@/components/PricingSection";
 import { SamplePackForm } from "@/components/SamplePackForm";
 import { getCurrentUser } from "@/lib/auth/session";
-import { getPublicWallpapers } from "@/lib/catalog";
+import { getPublicCategories, getPublicWallpapers } from "@/lib/catalog";
 import { detectRegionPaymentHint, getActiveTierPricesTable } from "@/lib/payments";
 
 import {
@@ -15,11 +15,16 @@ import {
   getHomepageMediaSettings,
   getOfferSettings,
   resolveFreeSampleWallpapers,
+  resolveHomepageCategorySections,
   resolveHomepageShowcase,
   resolveMobileWallpapers,
 } from "@/lib/settings";
 
 export const dynamic = "force-dynamic";
+
+function formatTierLabel(tier: string): string {
+  return tier === "FREE" ? "Free" : tier === "STARTER" ? "Starter" : "Pro";
+}
 
 const FALLBACK_SHOWCASE = [
   {
@@ -103,10 +108,15 @@ export default async function HomePage() {
   ]);
 
   let dbWallpapers: Awaited<ReturnType<typeof getPublicWallpapers>> = [];
+  let dbCategories: Awaited<ReturnType<typeof getPublicCategories>> = [];
   try {
-    dbWallpapers = await getPublicWallpapers({ sort: "newest" });
+    [dbWallpapers, dbCategories] = await Promise.all([
+      getPublicWallpapers({ sort: "newest" }),
+      getPublicCategories(),
+    ]);
   } catch {
     dbWallpapers = [];
+    dbCategories = [];
   }
 
   const heroImageUrl =
@@ -148,12 +158,7 @@ export default async function HomePage() {
         : `/gallery/${wp.slug}`,
       title: wp.title,
       category: wp.category.name,
-      tierLabel:
-        wp.tierRequired === "FREE"
-          ? "Free"
-          : wp.tierRequired === "STARTER"
-            ? "Starter"
-            : "Pro",
+      tierLabel: formatTierLabel(wp.tierRequired),
       image:
         wp.mobilePreviewUrl ??
         wp.mobileThumbnailUrl ??
@@ -215,6 +220,18 @@ export default async function HomePage() {
       : featuredTrio.length === 2
         ? "mx-auto max-w-4xl md:grid-cols-2"
         : "md:grid-cols-3";
+
+  const categorySections = resolveHomepageCategorySections({
+    categories: dbCategories.map((c) => ({
+      id: c.id,
+      name: c.name,
+      slug: c.slug,
+      description: c.description,
+    })),
+    wallpapers: dbWallpapers,
+    selectedSlugs: homepageSettings.homepageCategorySlugs,
+    maxPerSection: 6,
+  });
 
   return (
     <main className="min-h-screen bg-[#0B0B0B] text-white">
@@ -462,6 +479,126 @@ export default async function HomePage() {
           </div>
         </section>
       )}
+
+      {/* ADMIN-SELECTED FEATURED CATEGORY SECTIONS (2 Slots — Device-Matched Previews) */}
+      {categorySections.map((section, sectionIdx) => (
+        <section
+          key={section.category.id}
+          className="mx-auto max-w-6xl px-6 pt-24 sm:pt-32 lg:max-w-[1800px] lg:px-12 xl:px-16"
+        >
+          <div className="flex flex-col justify-between gap-5 md:flex-row md:items-end">
+            <div>
+              <p className="text-xs font-medium text-[#FF5A1F]">
+                Featured Category {String(sectionIdx + 1).padStart(2, "0")}
+              </p>
+              <h2 className="mt-2.5 text-3xl font-semibold leading-[1.06] tracking-[-0.03em] text-white sm:text-5xl">
+                {section.category.name}
+              </h2>
+              {section.category.description && (
+                <p className="mt-2.5 max-w-xl text-sm leading-relaxed text-neutral-400">
+                  {section.category.description}
+                </p>
+              )}
+            </div>
+            <div className="shrink-0">
+              <PillButton
+                href={`/gallery/category/${section.category.slug}`}
+                variant="dark"
+              >
+                Explore {section.category.name}
+              </PillButton>
+            </div>
+          </div>
+
+          {/* Mobile view: vertical mobile wallpaper previews only */}
+          <div className="mt-8 grid grid-cols-2 gap-3.5 md:hidden">
+            {section.mobileItems.map((wp, idx) => {
+              const mobileImg =
+                wp.mobilePreviewUrl ??
+                wp.mobileThumbnailUrl ??
+                wp.previewUrl ??
+                wp.thumbnailUrl ??
+                FALLBACK_SHOWCASE[idx % FALLBACK_SHOWCASE.length].image;
+              const href = wp.mobilePreviewUrl
+                ? `/gallery/${wp.slug}?view=mobile`
+                : `/gallery/${wp.slug}`;
+              return (
+                <Link
+                  key={wp.id}
+                  href={href}
+                  className="group relative aspect-[9/16] overflow-hidden rounded-[22px] border border-white/[0.1] bg-[#151515] transition-all duration-300 hover:border-[#FF5416]/60"
+                >
+                  <img
+                    src={mobileImg}
+                    alt={wp.title}
+                    className="h-full w-full object-cover transition-transform duration-500 group-hover:scale-105"
+                  />
+                  <div className="absolute inset-0 bg-gradient-to-t from-black/85 via-black/10 to-black/25" />
+                  <span className="absolute left-2.5 top-2.5 rounded-full border border-white/15 bg-black/60 px-2 py-0.5 text-[10px] font-medium text-neutral-200 backdrop-blur-md">
+                    {formatTierLabel(wp.tierRequired)}
+                  </span>
+                  <div className="absolute bottom-3 left-3 right-3">
+                    <p className="truncate text-[10px] font-medium text-[#FF7038]">
+                      {wp.category.name}
+                    </p>
+                    <h3 className="mt-0.5 truncate text-xs font-semibold text-white">
+                      {wp.title}
+                    </h3>
+                  </div>
+                </Link>
+              );
+            })}
+          </div>
+
+          {/* Desktop & tablet view: main desktop previews only */}
+          <div
+            className={`mt-10 hidden gap-5 md:grid ${
+              section.desktopItems.length === 1
+                ? "max-w-xl grid-cols-1"
+                : section.desktopItems.length === 2
+                  ? "grid-cols-2"
+                  : "md:grid-cols-2 lg:grid-cols-3"
+            }`}
+          >
+            {section.desktopItems.map((wp, idx) => {
+              const desktopImg =
+                wp.previewUrl ??
+                wp.thumbnailUrl ??
+                FALLBACK_SHOWCASE[idx % FALLBACK_SHOWCASE.length].image;
+              return (
+                <Link
+                  key={wp.id}
+                  href={`/gallery/${wp.slug}`}
+                  className="group relative aspect-[16/10] overflow-hidden rounded-[22px] border border-white/[0.08] bg-[#151515] transition-all duration-300 hover:-translate-y-0.5 hover:border-[#FF5416]/50"
+                >
+                  <img
+                    src={desktopImg}
+                    alt={wp.title}
+                    className="h-full w-full object-cover transition-transform duration-500 group-hover:scale-105"
+                  />
+                  <div className="absolute inset-0 bg-gradient-to-t from-black/85 via-black/15 to-black/20" />
+                  <span className="absolute left-3.5 top-3.5 rounded-full border border-white/15 bg-black/60 px-2.5 py-0.5 text-[10px] font-medium text-neutral-200 backdrop-blur-md">
+                    {formatTierLabel(wp.tierRequired)}
+                  </span>
+                  <div className="absolute bottom-4 left-4 right-4 flex items-end justify-between gap-3">
+                    <div className="min-w-0">
+                      <p className="truncate text-xs font-medium text-[#FF7038]">
+                        {wp.category.name}
+                      </p>
+                      <h3 className="mt-0.5 truncate text-base font-semibold tracking-tight text-white">
+                        {wp.title}
+                      </h3>
+                    </div>
+                    <span className="shrink-0 rounded-full border border-white/15 bg-black/50 px-2.5 py-1 text-[10px] font-medium text-neutral-200 backdrop-blur-md">
+                      {wp.variants.length || 5} Sizes
+                    </span>
+                  </div>
+                </Link>
+              );
+            })}
+          </div>
+        </section>
+      ))}
 
       {/* FREE SAMPLE PACK EMAIL SIGNUP */}
       <section id="sample-pack" className="mx-auto max-w-6xl px-6 pt-28 sm:pt-32 lg:max-w-[1800px] lg:px-12 xl:px-16">

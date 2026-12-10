@@ -13,6 +13,7 @@ import {
 } from "lucide-react";
 import {
   AdminHomepageSettingsCard,
+  HomepageCategoryOption,
   HomepageWallpaperOption,
 } from "./AdminHomepageSettingsCard";
 import { AdminOfferSettingsCard } from "./AdminOfferSettingsCard";
@@ -38,7 +39,9 @@ interface AdminSettingsClientProps {
     heroImageUrl: string | null;
     defaultHeroUrl: string;
     showcaseWallpaperIds: string[];
+    homepageCategorySlugs: string[];
   };
+  categories: HomepageCategoryOption[];
   publishedWallpapers: HomepageWallpaperOption[];
   currentAdmin: {
     id: string;
@@ -59,6 +62,7 @@ export function AdminSettingsClient({
   offerSettings,
   actualPrices,
   homepageSettings,
+  categories,
   publishedWallpapers,
   currentAdmin,
   initialMaintenance,
@@ -269,6 +273,8 @@ export function AdminSettingsClient({
         initialHeroUrl={homepageSettings.heroImageUrl}
         defaultHeroUrl={homepageSettings.defaultHeroUrl}
         initialShowcaseIds={homepageSettings.showcaseWallpaperIds}
+        initialCategorySlugs={homepageSettings.homepageCategorySlugs}
+        categories={categories}
         publishedWallpapers={publishedWallpapers}
       />
 

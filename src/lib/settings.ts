@@ -62,9 +62,11 @@ export interface HomepageMediaSettings {
   heroImageUrl: string | null;
   heroImageKey: string | null;
   showcaseWallpaperIds: string[];
+  homepageCategorySlugs: string[];
 }
 
 export const DEFAULT_HERO_IMAGE_URL = "/images/hero-impasto.jpg";
+export const HOMEPAGE_CATEGORY_HIDDEN_VALUE = "__none__";
 
 export async function getHomepageMediaSettings(): Promise<HomepageMediaSettings> {
   try {
@@ -73,6 +75,7 @@ export async function getHomepageMediaSettings(): Promise<HomepageMediaSettings>
         heroImageUrl: null,
         heroImageKey: null,
         showcaseWallpaperIds: [],
+        homepageCategorySlugs: [],
       };
     }
     const row = await prisma.siteSettings.findUnique({
@@ -81,6 +84,7 @@ export async function getHomepageMediaSettings(): Promise<HomepageMediaSettings>
         heroImageUrl: true,
         heroImageKey: true,
         showcaseWallpaperIds: true,
+        homepageCategorySlugs: true,
       },
     });
     if (!row) {
@@ -88,6 +92,7 @@ export async function getHomepageMediaSettings(): Promise<HomepageMediaSettings>
         heroImageUrl: null,
         heroImageKey: null,
         showcaseWallpaperIds: [],
+        homepageCategorySlugs: [],
       };
     }
     return {
@@ -96,12 +101,16 @@ export async function getHomepageMediaSettings(): Promise<HomepageMediaSettings>
       showcaseWallpaperIds: Array.isArray(row.showcaseWallpaperIds)
         ? row.showcaseWallpaperIds
         : [],
+      homepageCategorySlugs: Array.isArray(row.homepageCategorySlugs)
+        ? row.homepageCategorySlugs
+        : [],
     };
   } catch {
     return {
       heroImageUrl: null,
       heroImageKey: null,
       showcaseWallpaperIds: [],
+      homepageCategorySlugs: [],
     };
   }
 }
@@ -165,6 +174,107 @@ export function resolveMobileWallpapers<
   return wallpapers
     .filter((wp) => wp.mobileOnly || Boolean(wp.mobilePreviewUrl))
     .slice(0, maxItems);
+}
+
+export interface CategorySectionCategoryMeta {
+  id: string;
+  name: string;
+  slug: string;
+  description?: string | null;
+}
+
+export interface ResolvedCategorySection<T> {
+  category: CategorySectionCategoryMeta;
+  desktopItems: T[];
+  mobileItems: T[];
+}
+
+/**
+ * Resolves up to 2 category sections for the homepage.
+ * Explicit `selectedSlugs` entries (`[slot1, slot2]`) are honored in order;
+ * blank entries auto-pick the next available category with published wallpapers;
+ * `"__none__"` hides that slot.
+ */
+export function resolveHomepageCategorySections<
+  T extends {
+    id: string;
+    mobileOnly: boolean;
+    mobilePreviewUrl?: string | null;
+    category: { slug: string };
+  },
+>(params: {
+  categories: CategorySectionCategoryMeta[];
+  wallpapers: T[];
+  selectedSlugs: string[];
+  maxPerSection?: number;
+}): ResolvedCategorySection<T>[] {
+  const maxItems = params.maxPerSection ?? 6;
+  if (params.categories.length === 0 || params.wallpapers.length === 0 || maxItems <= 0) {
+    return [];
+  }
+
+  const bySlug = new Map<string, T[]>();
+  for (const wp of params.wallpapers) {
+    const list = bySlug.get(wp.category.slug) ?? [];
+    list.push(wp);
+    bySlug.set(wp.category.slug, list);
+  }
+
+  const catBySlug = new Map(params.categories.map((c) => [c.slug, c]));
+  const slots = [
+    params.selectedSlugs[0]?.trim() ?? "",
+    params.selectedSlugs[1]?.trim() ?? "",
+  ];
+
+  const chosen: CategorySectionCategoryMeta[] = [];
+  const usedSlugs = new Set<string>();
+
+  for (const slot of slots) {
+    if (slot === HOMEPAGE_CATEGORY_HIDDEN_VALUE) {
+      continue;
+    }
+
+    if (slot) {
+      const explicitCat = catBySlug.get(slot);
+      const explicitItems = bySlug.get(slot) ?? [];
+      if (explicitCat && explicitItems.length > 0 && !usedSlugs.has(explicitCat.slug)) {
+        chosen.push(explicitCat);
+        usedSlugs.add(explicitCat.slug);
+        continue;
+      }
+    }
+
+    // Auto-fill slot with the next category that has published wallpapers
+    const nextAuto = params.categories.find(
+      (cat) => !usedSlugs.has(cat.slug) && (bySlug.get(cat.slug)?.length ?? 0) > 0
+    );
+    if (nextAuto) {
+      chosen.push(nextAuto);
+      usedSlugs.add(nextAuto.slug);
+    }
+  }
+
+  return chosen.map((category) => {
+    const items = bySlug.get(category.slug) ?? [];
+
+    // Desktop prefers non-mobileOnly artworks first, then falls back cleanly
+    const desktopPrimary = items.filter((w) => !w.mobileOnly);
+    const desktopItems = (
+      desktopPrimary.length > 0 ? desktopPrimary : items
+    ).slice(0, maxItems);
+
+    // Mobile prefers mobile-specific / dual-mobile artworks first, then falls back cleanly
+    const mobilePrimary = items.filter(
+      (w) => w.mobileOnly || Boolean(w.mobilePreviewUrl)
+    );
+    const mobileItems = (
+      mobilePrimary.length > 0
+        ? [...mobilePrimary, ...items.filter((w) => !mobilePrimary.includes(w))]
+        : items
+    ).slice(0, maxItems);
+
+    return { category, desktopItems, mobileItems };
+  });
 }
 
 export const DEFAULT_OFFER_BADGE = "Earlybird Discount";

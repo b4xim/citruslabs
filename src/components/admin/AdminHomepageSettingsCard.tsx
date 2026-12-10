@@ -24,11 +24,20 @@ export interface HomepageWallpaperOption {
   thumbnailUrl: string | null;
 }
 
+export interface HomepageCategoryOption {
+  id: string;
+  name: string;
+  slug: string;
+  publishedCount: number;
+}
+
 interface AdminHomepageSettingsCardProps {
   apiBasePath: string;
   initialHeroUrl: string | null;
   defaultHeroUrl: string;
   initialShowcaseIds: string[];
+  initialCategorySlugs: string[];
+  categories: HomepageCategoryOption[];
   publishedWallpapers: HomepageWallpaperOption[];
 }
 
@@ -37,6 +46,8 @@ export function AdminHomepageSettingsCard({
   initialHeroUrl,
   defaultHeroUrl,
   initialShowcaseIds,
+  initialCategorySlugs,
+  categories,
   publishedWallpapers,
 }: AdminHomepageSettingsCardProps) {
   const router = useRouter();
@@ -59,6 +70,18 @@ export function AdminHomepageSettingsCard({
   const [filterQuery, setFilterQuery] = useState("");
   const [showcaseLoading, setShowcaseLoading] = useState(false);
   const [showcaseStatus, setShowcaseStatus] = useState<{
+    type: "ok" | "error";
+    text: string;
+  } | null>(null);
+
+  const [categorySlot1, setCategorySlot1] = useState<string>(
+    initialCategorySlugs[0] ?? ""
+  );
+  const [categorySlot2, setCategorySlot2] = useState<string>(
+    initialCategorySlugs[1] ?? ""
+  );
+  const [categoryLoading, setCategoryLoading] = useState(false);
+  const [categoryStatus, setCategoryStatus] = useState<{
     type: "ok" | "error";
     text: string;
   } | null>(null);
@@ -510,6 +533,128 @@ export function AdminHomepageSettingsCard({
               })}
             </div>
           </div>
+        )}
+      </div>
+
+      {/* Featured Homepage Category Sections (2 Slots) */}
+      <div className="mt-6 space-y-4 border-t border-white/[0.08] pt-6">
+        <div className="flex flex-wrap items-center justify-between gap-3">
+          <div>
+            <h3 className="text-sm font-semibold text-white">
+              Featured Category Sections (2 Slots)
+            </h3>
+            <p className="mt-0.5 text-xs text-neutral-400">
+              Choose 2 categories to showcase directly on the homepage. Mobile visitors see vertical mobile previews and desktop visitors see main previews.
+            </p>
+          </div>
+          <button
+            type="button"
+            disabled={categoryLoading}
+            onClick={async () => {
+              setCategoryStatus(null);
+              if (
+                categorySlot1 &&
+                categorySlot2 &&
+                categorySlot1 !== "__none__" &&
+                categorySlot1 === categorySlot2
+              ) {
+                setCategoryStatus({
+                  type: "error",
+                  text: "Please pick two different categories for Section #1 and Section #2.",
+                });
+                return;
+              }
+              setCategoryLoading(true);
+              try {
+                const res = await fetch(`${apiBasePath}/settings/homepage`, {
+                  method: "PATCH",
+                  headers: { "Content-Type": "application/json" },
+                  body: JSON.stringify({
+                    action: "set_categories",
+                    categorySlugs: [categorySlot1, categorySlot2],
+                  }),
+                });
+                const data = await res.json();
+                if (!res.ok) {
+                  setCategoryStatus({
+                    type: "error",
+                    text: data.error ?? "Failed to update homepage categories.",
+                  });
+                  return;
+                }
+                setCategoryStatus({
+                  type: "ok",
+                  text: "Saved homepage category sections.",
+                });
+                router.refresh();
+              } catch {
+                setCategoryStatus({
+                  type: "error",
+                  text: "Network error saving homepage categories.",
+                });
+              } finally {
+                setCategoryLoading(false);
+              }
+            }}
+            className="inline-flex h-8 items-center gap-1.5 rounded-lg bg-[#FF5416] px-3.5 text-xs font-semibold text-white hover:bg-[#FF672F] disabled:opacity-50"
+          >
+            {categoryLoading ? (
+              <Loader2 className="h-3.5 w-3.5 animate-spin" />
+            ) : (
+              <Save className="h-3.5 w-3.5" />
+            )}
+            Save Category Sections
+          </button>
+        </div>
+
+        <div className="grid gap-4 sm:grid-cols-2">
+          <div>
+            <label className="block text-xs font-medium text-neutral-300">
+              Category Section #1
+            </label>
+            <select
+              value={categorySlot1}
+              onChange={(e) => setCategorySlot1(e.target.value)}
+              className="mt-1.5 h-10 w-full rounded-xl border border-white/15 bg-[#0B0B0B] px-3 text-xs text-white focus:border-[#FF5416] focus:outline-none"
+            >
+              <option value="">Auto (first active category)</option>
+              {categories.map((cat) => (
+                <option key={cat.id} value={cat.slug}>
+                  {cat.name} ({cat.publishedCount} artworks)
+                </option>
+              ))}
+              <option value="__none__">Hidden</option>
+            </select>
+          </div>
+
+          <div>
+            <label className="block text-xs font-medium text-neutral-300">
+              Category Section #2
+            </label>
+            <select
+              value={categorySlot2}
+              onChange={(e) => setCategorySlot2(e.target.value)}
+              className="mt-1.5 h-10 w-full rounded-xl border border-white/15 bg-[#0B0B0B] px-3 text-xs text-white focus:border-[#FF5416] focus:outline-none"
+            >
+              <option value="">Auto (next active category)</option>
+              {categories.map((cat) => (
+                <option key={cat.id} value={cat.slug}>
+                  {cat.name} ({cat.publishedCount} artworks)
+                </option>
+              ))}
+              <option value="__none__">Hidden</option>
+            </select>
+          </div>
+        </div>
+
+        {categoryStatus && (
+          <p
+            className={`text-xs ${
+              categoryStatus.type === "ok" ? "text-emerald-400" : "text-red-400"
+            }`}
+          >
+            {categoryStatus.text}
+          </p>
         )}
       </div>
     </section>

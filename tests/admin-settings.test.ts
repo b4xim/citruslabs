@@ -17,7 +17,9 @@ import {
 import { prisma } from "@/lib/db";
 import {
   computeDiscountPercent,
+  HOMEPAGE_CATEGORY_HIDDEN_VALUE,
   resolveFreeSampleWallpapers,
+  resolveHomepageCategorySections,
   resolveHomepageShowcase,
   resolveMobileWallpapers,
 } from "@/lib/settings";
@@ -303,5 +305,138 @@ describe("Admin settings passwords, RBAC, and maintenance mode", () => {
       }
     );
     expect((await offerPost(publicReq)).status).toBe(404);
+  });
+
+  it("resolves 2 homepage category sections with device-aware previews and validates category slots", async () => {
+    const categories = [
+      { id: "cat_oil", name: "Oil Studies", slug: "oil-studies", description: "Oil", wallpaperCount: 3 },
+      { id: "cat_sea", name: "Coastal", slug: "coastal", description: "Sea", wallpaperCount: 2 },
+      { id: "cat_sky", name: "Alpine Sky", slug: "alpine-sky", description: "Sky", wallpaperCount: 2 },
+    ];
+    const wallpapers = [
+      {
+        id: "oil_desktop_only",
+        mobileOnly: false,
+        mobilePreviewUrl: null,
+        category: { slug: "oil-studies" },
+      },
+      {
+        id: "oil_dual",
+        mobileOnly: false,
+        mobilePreviewUrl: "/api/media/oil-dual-mobile.jpg",
+        category: { slug: "oil-studies" },
+      },
+      {
+        id: "oil_mobile_only",
+        mobileOnly: true,
+        mobilePreviewUrl: "/api/media/oil-mobile.jpg",
+        category: { slug: "oil-studies" },
+      },
+      {
+        id: "sea_desktop",
+        mobileOnly: false,
+        mobilePreviewUrl: "/api/media/sea-mobile.jpg",
+        category: { slug: "coastal" },
+      },
+      {
+        id: "sky_desktop",
+        mobileOnly: false,
+        mobilePreviewUrl: null,
+        category: { slug: "alpine-sky" },
+      },
+    ];
+
+    // Auto mode selects first two categories with wallpapers
+    const autoSections = resolveHomepageCategorySections({
+      categories,
+      wallpapers,
+      selectedSlugs: [],
+      maxPerSection: 6,
+    });
+    expect(autoSections.map((s) => s.category.slug)).toEqual(["oil-studies", "coastal"]);
+    expect(autoSections[0].desktopItems.map((w) => w.id)).toEqual([
+      "oil_desktop_only",
+      "oil_dual",
+    ]);
+    expect(autoSections[0].mobileItems.map((w) => w.id)).toEqual([
+      "oil_dual",
+      "oil_mobile_only",
+      "oil_desktop_only",
+    ]);
+
+    // Explicit selection + hidden second slot
+    const customSections = resolveHomepageCategorySections({
+      categories,
+      wallpapers,
+      selectedSlugs: ["alpine-sky", HOMEPAGE_CATEGORY_HIDDEN_VALUE],
+      maxPerSection: 6,
+    });
+    expect(customSections.map((s) => s.category.slug)).toEqual(["alpine-sky"]);
+
+    process.env.ADMIN_HOST = "admin.citruslabs.com";
+    const sessionSpy = vi
+      .spyOn(prisma.adminSession, "findUnique")
+      .mockResolvedValue({
+        id: "sess_1",
+        adminUserId: "adm_1",
+        sessionToken: "hashed",
+        totpVerified: true,
+        ip: "127.0.0.1",
+        expires: new Date(Date.now() + 60 * 60 * 1000),
+        createdAt: new Date(),
+        adminUser: {
+          id: "adm_1",
+          email: "ops@citruslabs.co",
+          username: "ops",
+          passwordHash: "scrypt:abc:def",
+          role: AdminRole.ADMIN,
+          isActive: true,
+          totpSecretEncrypted: null,
+          totpEnabled: true,
+          failedAttempts: 0,
+          lockedUntil: null,
+          lastLoginAt: new Date(),
+          createdAt: new Date(),
+          updatedAt: new Date(),
+        },
+      } as never);
+    const catFindManySpy = vi
+      .spyOn(prisma.category, "findMany")
+      .mockResolvedValue([{ slug: "oil-studies" }] as never);
+
+    try {
+      const dupRes = await homepagePatch(
+        new NextRequest("https://admin.citruslabs.com/api/admin/settings/homepage", {
+          method: "PATCH",
+          headers: {
+            host: "admin.citruslabs.com",
+            "content-type": "application/json",
+          },
+          body: JSON.stringify({
+            action: "set_categories",
+            categorySlugs: ["oil-studies", "oil-studies"],
+          }),
+        })
+      );
+      expect(dupRes.status).toBe(400);
+
+      const missingRes = await homepagePatch(
+        new NextRequest("https://admin.citruslabs.com/api/admin/settings/homepage", {
+          method: "PATCH",
+          headers: {
+            host: "admin.citruslabs.com",
+            "content-type": "application/json",
+          },
+          body: JSON.stringify({
+            action: "set_categories",
+            categorySlugs: ["oil-studies", "nonexistent-slug"],
+          }),
+        })
+      );
+      expect(missingRes.status).toBe(400);
+    } finally {
+      sessionSpy.mockRestore();
+      catFindManySpy.mockRestore();
+    }
   });
 });
