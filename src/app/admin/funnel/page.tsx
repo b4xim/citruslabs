@@ -152,18 +152,18 @@ export default async function AdminFunnelPage() {
       title="Funnel & Acquisition"
       subtitle="Anonymous consented session funnel and first-touch channel attribution (USD and INR kept separate)."
     >
-      <div className="grid gap-4 sm:grid-cols-2 lg:grid-cols-4">
-        <div className="rounded-2xl border border-white/[0.08] bg-[#141414] p-5">
+      <div className="grid grid-cols-2 gap-3 sm:gap-4 lg:grid-cols-4">
+        <div className="rounded-2xl border border-white/[0.08] bg-[#141414] p-4 sm:p-5">
           <p className="text-xs text-neutral-400">Consented Visitors</p>
-          <p className="mt-2 text-3xl font-semibold text-white">{visitors}</p>
+          <p className="mt-2 text-2xl font-semibold text-white sm:text-3xl">{visitors}</p>
           <p className="mt-1 text-[11px] text-neutral-500">
             Distinct anon sessions
           </p>
         </div>
 
-        <div className="rounded-2xl border border-white/[0.08] bg-[#141414] p-5">
+        <div className="rounded-2xl border border-white/[0.08] bg-[#141414] p-4 sm:p-5">
           <p className="text-xs text-neutral-400">Free-Pack Signups</p>
-          <p className="mt-2 text-3xl font-semibold text-white">
+          <p className="mt-2 text-2xl font-semibold text-white sm:text-3xl">
             {signupsDisplay}
           </p>
           <p className="mt-1 text-[11px] text-neutral-500">
@@ -171,17 +171,17 @@ export default async function AdminFunnelPage() {
           </p>
         </div>
 
-        <div className="rounded-2xl border border-white/[0.08] bg-[#141414] p-5">
+        <div className="rounded-2xl border border-white/[0.08] bg-[#141414] p-4 sm:p-5">
           <p className="text-xs text-neutral-400">Checkout Starts</p>
-          <p className="mt-2 text-3xl font-semibold text-white">{checkouts}</p>
+          <p className="mt-2 text-2xl font-semibold text-white sm:text-3xl">{checkouts}</p>
           <p className="mt-1 text-[11px] text-neutral-500">
             Visitor → Checkout: {pct(checkouts, visitors)}
           </p>
         </div>
 
-        <div className="rounded-2xl border border-white/[0.08] bg-[#141414] p-5">
+        <div className="rounded-2xl border border-white/[0.08] bg-[#141414] p-4 sm:p-5">
           <p className="text-xs text-neutral-400">Verified Purchases</p>
-          <p className="mt-2 text-3xl font-semibold text-[#FF7038]">
+          <p className="mt-2 text-2xl font-semibold text-[#FF7038] sm:text-3xl">
             {purchases}
           </p>
           <p className="mt-1 text-[11px] text-neutral-500">
@@ -190,14 +190,14 @@ export default async function AdminFunnelPage() {
         </div>
       </div>
 
-      <div className="rounded-2xl border border-white/[0.08] bg-[#141414] p-6">
+      <div className="rounded-2xl border border-white/[0.08] bg-[#141414] p-4 sm:p-6">
         <h2 className="mb-4 text-sm font-semibold text-white">
           Conversion Funnel
         </h2>
         <FunnelBarChart data={funnelChartData} />
       </div>
 
-      <div className="rounded-2xl border border-white/[0.08] bg-[#141414] p-6">
+      <div className="rounded-2xl border border-white/[0.08] bg-[#141414] p-4 sm:p-6">
         <h2 className="text-sm font-semibold text-white">
           Acquisition Channels (utm_source / referrer)
         </h2>

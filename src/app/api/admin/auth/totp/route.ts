@@ -3,6 +3,8 @@ import { NextRequest, NextResponse } from "next/server";
 import { z } from "zod";
 import {
   ADMIN_PENDING_TOTP_COOKIE_NAME,
+  ADMIN_SESSION_COOKIE_NAME,
+  attachAdminSessionCookie,
   getAdminEncryptionSecret,
   getCurrentAdminSession,
   verifyOrEnrollAdminTotp,
@@ -52,9 +54,9 @@ export async function POST(req: NextRequest) {
     );
   }
 
+  const cookieStore = await cookies();
   let pendingTotpSecret: string | undefined;
   if (!session.totpEnabled) {
-    const cookieStore = await cookies();
     const encryptedPending = cookieStore.get(
       ADMIN_PENDING_TOTP_COOKIE_NAME
     )?.value;
@@ -89,6 +91,10 @@ export async function POST(req: NextRequest) {
     recoveryCodes: result.recoveryCodes,
     redirectTo: getAdminUiBasePath(),
   });
+  const currentSessionCookie = cookieStore.get(ADMIN_SESSION_COOKIE_NAME)?.value;
+  if (currentSessionCookie) {
+    attachAdminSessionCookie(res, currentSessionCookie, result.expiresAt);
+  }
   res.cookies.delete(ADMIN_PENDING_TOTP_COOKIE_NAME);
   return res;
 }

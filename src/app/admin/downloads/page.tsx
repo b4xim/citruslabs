@@ -114,8 +114,8 @@ export default async function AdminDownloadsPage() {
       title="Downloads & Abuse Outliers"
       subtitle="SQL-aggregated download velocity, top artworks, taxonomy splits, per-user outliers, and rate-limit hits."
     >
-      <div className="rounded-2xl border border-white/[0.08] bg-[#141414] p-6">
-        <div className="mb-4 flex items-center justify-between">
+      <div className="rounded-2xl border border-white/[0.08] bg-[#141414] p-4 sm:p-6">
+        <div className="mb-4 flex flex-wrap items-center justify-between gap-2">
           <h2 className="text-sm font-semibold text-white">
             Downloads Over Time
           </h2>
@@ -130,7 +130,7 @@ export default async function AdminDownloadsPage() {
       </div>
 
       {/* 4 Breakdown Cards */}
-      <div className="grid gap-4 md:grid-cols-2 lg:grid-cols-4">
+      <div className="grid grid-cols-2 gap-3 sm:gap-4 lg:grid-cols-4">
         {[
           { title: "By Category", rows: byCategory },
           { title: "By Colour Family", rows: byColor },
@@ -139,7 +139,7 @@ export default async function AdminDownloadsPage() {
         ].map((box) => (
           <div
             key={box.title}
-            className="rounded-2xl border border-white/[0.08] bg-[#141414] p-5"
+            className="rounded-2xl border border-white/[0.08] bg-[#141414] p-4 sm:p-5"
           >
             <h3 className="text-xs font-semibold text-white">{box.title}</h3>
             <ul className="mt-3 space-y-2 text-xs">
@@ -162,83 +162,87 @@ export default async function AdminDownloadsPage() {
 
       {/* Top Wallpapers & Per-User Outliers */}
       <div className="grid gap-5 lg:grid-cols-2">
-        <div className="rounded-2xl border border-white/[0.08] bg-[#141414] p-6">
+        <div className="rounded-2xl border border-white/[0.08] bg-[#141414] p-4 sm:p-6">
           <h2 className="text-sm font-semibold text-white">Top Wallpapers</h2>
-          <table className="mt-4 w-full text-left text-xs">
-            <thead className="border-b border-white/10 text-neutral-400">
-              <tr>
-                <th className="py-2 pr-4">Title</th>
-                <th className="py-2 pr-4">Category</th>
-                <th className="py-2 text-right">Downloads</th>
-              </tr>
-            </thead>
-            <tbody className="divide-y divide-white/[0.06]">
-              {topWallpapers.map((wp) => (
-                <tr key={wp.slug} className="text-neutral-200">
-                  <td className="py-2.5 pr-4">{wp.title}</td>
-                  <td className="py-2.5 pr-4 text-neutral-400">
-                    {wp.category_name}
-                  </td>
-                  <td className="py-2.5 text-right font-medium">
-                    {wp.download_count}
-                  </td>
-                </tr>
-              ))}
-              {topWallpapers.length === 0 && (
+          <div className="mt-4 overflow-x-auto">
+            <table className="w-full text-left text-xs">
+              <thead className="border-b border-white/10 text-neutral-400">
                 <tr>
-                  <td colSpan={3} className="py-6 text-center text-neutral-500">
-                    No downloads yet.
-                  </td>
+                  <th className="py-2 pr-4">Title</th>
+                  <th className="py-2 pr-4">Category</th>
+                  <th className="py-2 text-right">Downloads</th>
                 </tr>
-              )}
-            </tbody>
-          </table>
+              </thead>
+              <tbody className="divide-y divide-white/[0.06]">
+                {topWallpapers.map((wp) => (
+                  <tr key={wp.slug} className="text-neutral-200">
+                    <td className="py-2.5 pr-4">{wp.title}</td>
+                    <td className="py-2.5 pr-4 text-neutral-400">
+                      {wp.category_name}
+                    </td>
+                    <td className="py-2.5 text-right font-medium">
+                      {wp.download_count}
+                    </td>
+                  </tr>
+                ))}
+                {topWallpapers.length === 0 && (
+                  <tr>
+                    <td colSpan={3} className="py-6 text-center text-neutral-500">
+                      No downloads yet.
+                    </td>
+                  </tr>
+                )}
+              </tbody>
+            </table>
+          </div>
         </div>
 
-        <div className="rounded-2xl border border-white/[0.08] bg-[#141414] p-6">
+        <div className="rounded-2xl border border-white/[0.08] bg-[#141414] p-4 sm:p-6">
           <h2 className="text-sm font-semibold text-white">
             Per-User Outliers (Scraping Watch)
           </h2>
-          <table className="mt-4 w-full text-left text-xs">
-            <thead className="border-b border-white/10 text-neutral-400">
-              <tr>
-                <th className="py-2 pr-4">User Email</th>
-                <th className="py-2 pr-4 text-right">Last 24h</th>
-                <th className="py-2 text-right">Total</th>
-              </tr>
-            </thead>
-            <tbody className="divide-y divide-white/[0.06]">
-              {userOutliers.map((u) => (
-                <tr key={u.email} className="text-neutral-200">
-                  <td className="py-2.5 pr-4">{u.email}</td>
-                  <td
-                    className={`py-2.5 pr-4 text-right font-medium ${
-                      u.last_24h >= 35 ? "text-[#FF5416]" : "text-white"
-                    }`}
-                  >
-                    {u.last_24h}
-                  </td>
-                  <td className="py-2.5 text-right text-neutral-400">
-                    {u.total_downloads}
-                  </td>
-                </tr>
-              ))}
-              {userOutliers.length === 0 && (
+          <div className="mt-4 overflow-x-auto">
+            <table className="w-full text-left text-xs">
+              <thead className="border-b border-white/10 text-neutral-400">
                 <tr>
-                  <td colSpan={3} className="py-6 text-center text-neutral-500">
-                    No user download activity yet.
-                  </td>
+                  <th className="py-2 pr-4">User Email</th>
+                  <th className="py-2 pr-4 text-right">Last 24h</th>
+                  <th className="py-2 text-right">Total</th>
                 </tr>
-              )}
-            </tbody>
-          </table>
+              </thead>
+              <tbody className="divide-y divide-white/[0.06]">
+                {userOutliers.map((u) => (
+                  <tr key={u.email} className="text-neutral-200">
+                    <td className="break-all py-2.5 pr-4">{u.email}</td>
+                    <td
+                      className={`py-2.5 pr-4 text-right font-medium ${
+                        u.last_24h >= 35 ? "text-[#FF5416]" : "text-white"
+                      }`}
+                    >
+                      {u.last_24h}
+                    </td>
+                    <td className="py-2.5 text-right text-neutral-400">
+                      {u.total_downloads}
+                    </td>
+                  </tr>
+                ))}
+                {userOutliers.length === 0 && (
+                  <tr>
+                    <td colSpan={3} className="py-6 text-center text-neutral-500">
+                      No user download activity yet.
+                    </td>
+                  </tr>
+                )}
+              </tbody>
+            </table>
+          </div>
         </div>
       </div>
 
       {/* Rate-Limit Hits */}
       <section
         id="rate-limits"
-        className="rounded-2xl border border-white/[0.08] bg-[#141414] p-6"
+        className="rounded-2xl border border-white/[0.08] bg-[#141414] p-4 sm:p-6"
       >
         <h2 className="text-sm font-semibold text-white">
           Recent Rate-Limit Hits

@@ -89,12 +89,12 @@ export default async function AdminOverviewPage({
       subtitle="USD and INR revenues are tracked separately and never summed."
     >
       {/* Date Range Switcher */}
-      <div className="flex flex-wrap items-center gap-2">
+      <div className="no-scrollbar flex items-center gap-2 overflow-x-auto pb-1">
         {RANGES.map((r) => (
           <Link
             key={r.key}
             href={`${uiBase}?range=${r.key}`}
-            className={`rounded-full px-3.5 py-1.5 text-xs font-medium transition-colors ${
+            className={`inline-flex min-h-[36px] shrink-0 items-center rounded-full px-3.5 py-1.5 text-xs font-medium transition-colors ${
               range === r.key
                 ? "bg-white text-black"
                 : "border border-white/10 bg-[#151515] text-neutral-300 hover:border-white/25"
@@ -106,7 +106,7 @@ export default async function AdminOverviewPage({
       </div>
 
       {/* Separated USD & INR Revenue Grid */}
-      <section className="grid gap-4 sm:grid-cols-2 lg:grid-cols-4">
+      <section className="grid grid-cols-1 gap-3 sm:grid-cols-2 sm:gap-4 lg:grid-cols-4">
         {[
           { label: "Revenue Today", data: metrics.revenueWindows.today },
           { label: "Revenue (7 Days)", data: metrics.revenueWindows.sevenDays },
@@ -115,18 +115,18 @@ export default async function AdminOverviewPage({
         ].map((card) => (
           <div
             key={card.label}
-            className="rounded-2xl border border-white/[0.08] bg-[#141414] p-5"
+            className="rounded-2xl border border-white/[0.08] bg-[#141414] p-4 sm:p-5"
           >
             <p className="text-xs font-medium text-neutral-400">{card.label}</p>
             <div className="mt-3 space-y-2">
-              <div className="flex items-baseline justify-between">
+              <div className="flex items-baseline justify-between gap-2">
                 <span className="text-xs text-neutral-500">USD (Dodo)</span>
                 <span className="text-lg font-semibold text-white">
                   {formatCurrencyAmount(card.data.usdMinor, "USD")}
                 </span>
               </div>
-              <div className="flex items-baseline justify-between">
-                <span className="text-xs text-neutral-500">INR (UPI)</span>
+              <div className="flex items-baseline justify-between gap-2">
+                <span className="text-xs text-neutral-500">INR (Razorpay)</span>
                 <span className="text-lg font-semibold text-[#FF7038]">
                   {formatCurrencyAmount(card.data.inrMinor, "INR")}
                 </span>
@@ -137,10 +137,10 @@ export default async function AdminOverviewPage({
       </section>
 
       {/* Period KPIs with Previous-Period Comparison */}
-      <section className="grid gap-4 sm:grid-cols-2 lg:grid-cols-4">
-        <div className="rounded-2xl border border-white/[0.08] bg-[#141414] p-5">
+      <section className="grid grid-cols-2 gap-3 sm:gap-4 lg:grid-cols-4">
+        <div className="rounded-2xl border border-white/[0.08] bg-[#141414] p-4 sm:p-5">
           <p className="text-xs text-neutral-400">Paid Orders</p>
-          <p className="mt-2 text-3xl font-semibold text-white">
+          <p className="mt-2 text-2xl font-semibold text-white sm:text-3xl">
             {metrics.kpis.orders.current}
           </p>
           <div className="mt-2">
@@ -148,9 +148,9 @@ export default async function AdminOverviewPage({
           </div>
         </div>
 
-        <div className="rounded-2xl border border-white/[0.08] bg-[#141414] p-5">
+        <div className="rounded-2xl border border-white/[0.08] bg-[#141414] p-4 sm:p-5">
           <p className="text-xs text-neutral-400">New Free Signups</p>
-          <p className="mt-2 text-3xl font-semibold text-white">
+          <p className="mt-2 text-2xl font-semibold text-white sm:text-3xl">
             {metrics.kpis.signups.current}
           </p>
           <div className="mt-2">
@@ -158,9 +158,9 @@ export default async function AdminOverviewPage({
           </div>
         </div>
 
-        <div className="rounded-2xl border border-white/[0.08] bg-[#141414] p-5">
+        <div className="rounded-2xl border border-white/[0.08] bg-[#141414] p-4 sm:p-5">
           <p className="text-xs text-neutral-400">Downloads</p>
-          <p className="mt-2 text-3xl font-semibold text-white">
+          <p className="mt-2 text-2xl font-semibold text-white sm:text-3xl">
             {metrics.kpis.downloads.current}
           </p>
           <div className="mt-2">
@@ -168,9 +168,9 @@ export default async function AdminOverviewPage({
           </div>
         </div>
 
-        <div className="rounded-2xl border border-white/[0.08] bg-[#141414] p-5">
+        <div className="rounded-2xl border border-white/[0.08] bg-[#141414] p-4 sm:p-5">
           <p className="text-xs text-neutral-400">Active Pro Users</p>
-          <p className="mt-2 text-3xl font-semibold text-[#FF7038]">
+          <p className="mt-2 text-2xl font-semibold text-[#FF7038] sm:text-3xl">
             {metrics.kpis.activeProUsers}
           </p>
           <p className="mt-2 text-[11px] text-neutral-500">
@@ -179,33 +179,62 @@ export default async function AdminOverviewPage({
         </div>
       </section>
 
-      <section className="grid gap-4 sm:grid-cols-3">
-        <div className="rounded-2xl border border-white/[0.08] bg-[#141414] p-5">
+      <section className="grid grid-cols-2 gap-3 sm:grid-cols-3 sm:gap-4">
+        <div className="rounded-2xl border border-white/[0.08] bg-[#141414] p-4 sm:p-5">
           <p className="text-xs text-neutral-400">Refunds &amp; Disputes</p>
-          <p className="mt-2 text-2xl font-semibold text-white">
+          <p className="mt-2 text-xl font-semibold text-white sm:text-2xl">
             {metrics.kpis.refundsAndDisputes}
           </p>
         </div>
-        <div className="rounded-2xl border border-white/[0.08] bg-[#141414] p-5">
-          <p className="text-xs text-neutral-400">Master Storage Used</p>
-          <p className="mt-2 text-2xl font-semibold text-white">
-            {formatBytes(metrics.kpis.storageBytesUsed)}
+        <div className="rounded-2xl border border-white/[0.08] bg-[#141414] p-4 sm:p-5">
+          <p className="text-xs text-neutral-400">Rate-Limit Hits</p>
+          <p className="mt-2 text-xl font-semibold text-white sm:text-2xl">
+            {metrics.kpis.rateLimitHits}
           </p>
         </div>
-        <div className="rounded-2xl border border-white/[0.08] bg-[#141414] p-5">
-          <p className="text-xs text-neutral-400">Rate-Limit Hits</p>
-          <p className="mt-2 text-2xl font-semibold text-white">
-            {metrics.kpis.rateLimitHits}
+        <div className="col-span-2 rounded-2xl border border-white/[0.08] bg-[#141414] p-4 sm:col-span-1 sm:p-5">
+          <p className="text-xs text-neutral-400">Master Storage Used</p>
+          <p className="mt-2 text-xl font-semibold text-white sm:text-2xl">
+            {formatBytes(metrics.kpis.storageBytesUsed)}
           </p>
         </div>
       </section>
 
       {/* Audit Log Preview */}
-      <section className="rounded-2xl border border-white/[0.08] bg-[#141414] p-6">
+      <section className="rounded-2xl border border-white/[0.08] bg-[#141414] p-4 sm:p-6">
         <h2 className="text-sm font-semibold text-white">
           Recent Admin Audit Trail
         </h2>
-        <div className="mt-4 overflow-x-auto">
+
+        {/* Mobile stacked cards */}
+        <div className="mt-4 space-y-2.5 md:hidden">
+          {recentAudit.map((row) => (
+            <div
+              key={row.id}
+              className="rounded-xl border border-white/[0.06] bg-[#0B0B0B] p-3.5 text-xs"
+            >
+              <div className="flex items-start justify-between gap-2">
+                <span className="font-mono font-medium text-[#FF7038]">
+                  {row.action}
+                </span>
+                <span className="shrink-0 text-[11px] text-neutral-500">
+                  {row.timestamp.toISOString().slice(0, 16).replace("T", " ")}
+                </span>
+              </div>
+              <p className="mt-1.5 truncate text-neutral-200">{row.adminEmail}</p>
+              <p className="mt-0.5 break-all font-mono text-[11px] text-neutral-400">
+                {row.target}
+              </p>
+            </div>
+          ))}
+          {recentAudit.length === 0 && (
+            <p className="py-6 text-center text-xs text-neutral-500">
+              No audit entries yet.
+            </p>
+          )}
+        </div>
+
+        <div className="mt-4 hidden overflow-x-auto md:block">
           <table className="w-full text-left text-xs">
             <thead className="border-b border-white/10 text-neutral-400">
               <tr>

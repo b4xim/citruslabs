@@ -1,6 +1,12 @@
 import crypto from "crypto";
+import { NextResponse } from "next/server";
 import { describe, expect, it } from "vitest";
+import { GET as adminManifestGet } from "@/app/admin/manifest.webmanifest/route";
 import {
+  ADMIN_SESSION_COOKIE_NAME,
+  ADMIN_SESSION_TTL_DAYS,
+  ADMIN_SESSION_TTL_SECONDS,
+  attachAdminSessionCookie,
   isAdminEmailAllowed,
   resolveConfiguredAdminIdentity,
   verifyConfiguredAdminPassword,
@@ -114,6 +120,91 @@ describe("Admin host & secret path 404 gating", () => {
         adminPathPrefix: "ops-9f2a",
       })
     ).toEqual({ action: "allow_admin_asset" });
+
+    expect(
+      evaluateAdminGate({
+        host: "admin.citruslabs.com",
+        pathname: "/pwa/admin-icon-192.png",
+        adminHost: "admin.citruslabs.com",
+        adminPathPrefix: "ops-9f2a",
+      })
+    ).toEqual({ action: "allow_admin_asset" });
+
+    expect(
+      evaluateAdminGate({
+        host: "admin.citruslabs.com",
+        pathname: "/sw.js",
+        adminHost: "admin.citruslabs.com",
+        adminPathPrefix: "ops-9f2a",
+      })
+    ).toEqual({ action: "allow_admin_asset" });
+
+    expect(
+      evaluateAdminGate({
+        host: "admin.citruslabs.com",
+        pathname: "/ops-9f2a/manifest.webmanifest",
+        adminHost: "admin.citruslabs.com",
+        adminPathPrefix: "ops-9f2a",
+      })
+    ).toEqual({ action: "rewrite", targetPath: "/admin/manifest.webmanifest" });
+
+    expect(
+      evaluateAdminGate({
+        host: "citruslabs.com",
+        pathname: "/ops-9f2a/manifest.webmanifest",
+        adminHost: "admin.citruslabs.com",
+        adminPathPrefix: "ops-9f2a",
+      })
+    ).toEqual({ action: "block_404" });
+  });
+});
+
+describe("Admin 7-day session cookie & dynamic PWA manifest", () => {
+  it("configures a 7-day session TTL and attaches matching cookie lifetime", () => {
+    expect(ADMIN_SESSION_TTL_DAYS).toBe(7);
+    expect(ADMIN_SESSION_TTL_SECONDS).toBe(7 * 24 * 60 * 60);
+
+    const res = NextResponse.json({ ok: true });
+    const expiresAt = new Date(Date.now() + ADMIN_SESSION_TTL_SECONDS * 1000);
+    attachAdminSessionCookie(res, "test-token", expiresAt);
+
+    const cookie = res.cookies.get(ADMIN_SESSION_COOKIE_NAME);
+    expect(cookie?.value).toBe("test-token");
+    expect(cookie?.path).toBe("/");
+    expect(cookie?.httpOnly).toBe(true);
+    expect(cookie?.sameSite).toBe("lax");
+    expect(cookie?.maxAge).toBeGreaterThanOrEqual(ADMIN_SESSION_TTL_SECONDS - 5);
+    expect(cookie?.maxAge).toBeLessThanOrEqual(ADMIN_SESSION_TTL_SECONDS);
+  });
+
+  it("serves admin PWA manifest only on ADMIN_HOST with configured prefix", async () => {
+    const prevHost = process.env.ADMIN_HOST;
+    const prevPrefix = process.env.ADMIN_PATH_PREFIX;
+    try {
+      process.env.ADMIN_HOST = "admin.citruslabs.com";
+      process.env.ADMIN_PATH_PREFIX = "ops-9f2a";
+
+      const denied = await adminManifestGet(
+        new Request("https://citruslabs.com/admin/manifest.webmanifest", {
+          headers: { host: "citruslabs.com" },
+        }) as any
+      );
+      expect(denied.status).toBe(404);
+
+      const allowed = await adminManifestGet(
+        new Request("https://admin.citruslabs.com/ops-9f2a/manifest.webmanifest", {
+          headers: { host: "admin.citruslabs.com" },
+        }) as any
+      );
+      expect(allowed.status).toBe(200);
+      const json = await allowed.json();
+      expect(json.start_url).toBe("/ops-9f2a");
+      expect(json.scope).toBe("/ops-9f2a");
+      expect(json.display).toBe("standalone");
+    } finally {
+      process.env.ADMIN_HOST = prevHost;
+      process.env.ADMIN_PATH_PREFIX = prevPrefix;
+    }
   });
 });
 

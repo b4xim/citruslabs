@@ -84,9 +84,9 @@ export function AdminUserEntitlementActions({
         <div
           role="dialog"
           aria-modal="true"
-          className="fixed inset-0 z-50 flex items-center justify-center bg-black/75 px-4 backdrop-blur-sm"
+          className="fixed inset-0 z-50 flex items-end justify-center bg-black/75 p-0 backdrop-blur-sm sm:items-center sm:px-4"
         >
-          <div className="w-full max-w-sm rounded-2xl border border-white/15 bg-[#151515] p-6">
+          <div className="w-full max-w-sm rounded-t-3xl border border-white/15 bg-[#151515] px-6 pt-6 pb-[max(1.5rem,env(safe-area-inset-bottom))] sm:rounded-2xl sm:p-6">
             <h3 className="text-base font-semibold text-white">
               {pending.action === "grant" ? "Grant" : "Revoke"} {pending.tier}?
             </h3>

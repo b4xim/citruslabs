@@ -245,7 +245,7 @@ export function AdminWallpaperFormButton({
         <button
           type="button"
           onClick={resetFormForOpen}
-          className="inline-flex h-10 items-center gap-2 rounded-xl bg-[#FF5416] px-4 text-xs font-semibold text-white transition-colors hover:bg-[#FF672F]"
+          className="inline-flex h-10 flex-1 items-center justify-center gap-2 rounded-xl bg-[#FF5416] px-4 text-xs font-semibold text-white transition-colors hover:bg-[#FF672F] sm:flex-initial"
         >
           <Upload className="h-3.5 w-3.5" />
           Upload Wallpaper
@@ -254,7 +254,7 @@ export function AdminWallpaperFormButton({
         <button
           type="button"
           onClick={resetFormForOpen}
-          className="inline-flex items-center gap-1 rounded-full border border-white/15 bg-[#181818] px-3 py-1 text-[11px] font-medium text-neutral-200 transition-colors hover:border-[#FF5416]/60 hover:text-white"
+          className="inline-flex min-h-[34px] items-center gap-1 rounded-full border border-white/15 bg-[#181818] px-3 py-1 text-[11px] font-medium text-neutral-200 transition-colors hover:border-[#FF5416]/60 hover:text-white"
         >
           <Pencil className="h-3 w-3" />
           Edit
@@ -262,9 +262,9 @@ export function AdminWallpaperFormButton({
       )}
 
       {open && (
-        <div className="fixed inset-0 z-50 flex items-center justify-center overflow-y-auto bg-black/75 p-4 backdrop-blur-sm">
-          <div className="my-8 w-full max-w-2xl rounded-2xl border border-white/15 bg-[#151515] p-6 text-left shadow-2xl">
-            <div className="flex items-start justify-between gap-4 border-b border-white/10 pb-4">
+        <div className="fixed inset-0 z-50 flex items-end justify-center bg-black/75 p-0 backdrop-blur-sm sm:items-center sm:p-4">
+          <div className="flex max-h-[92dvh] w-full max-w-2xl flex-col overflow-hidden rounded-t-3xl border border-white/15 bg-[#151515] text-left shadow-2xl sm:rounded-2xl">
+            <div className="flex shrink-0 items-start justify-between gap-4 border-b border-white/10 px-5 py-4 sm:px-6">
               <div>
                 <p className="text-[11px] font-medium uppercase tracking-wider text-[#FF7038]">
                   {mode === "create" ? "New Artwork" : "Edit Artwork"}
@@ -280,13 +280,17 @@ export function AdminWallpaperFormButton({
                 disabled={loading}
                 onClick={() => setOpen(false)}
                 aria-label="Close modal"
-                className="rounded-lg border border-white/10 p-1.5 text-neutral-400 hover:border-white/25 hover:text-white"
+                className="inline-flex h-9 w-9 shrink-0 items-center justify-center rounded-xl border border-white/10 text-neutral-400 hover:border-white/25 hover:text-white"
               >
                 <X className="h-4 w-4" />
               </button>
             </div>
 
-            <form onSubmit={handleSubmit} className="mt-5 space-y-5">
+            <form
+              onSubmit={handleSubmit}
+              className="flex min-h-0 flex-1 flex-col"
+            >
+              <div className="min-h-0 flex-1 space-y-5 overflow-y-auto overscroll-contain px-5 py-5 sm:px-6">
               {/* Image upload & preview */}
               <div>
                 <label className="block text-xs font-medium text-neutral-300">
@@ -626,20 +630,21 @@ export function AdminWallpaperFormButton({
                   {error}
                 </p>
               )}
+              </div>
 
-              <div className="flex items-center justify-end gap-3 border-t border-white/10 pt-4">
+              <div className="flex shrink-0 items-center justify-end gap-3 border-t border-white/10 bg-[#151515] px-5 pt-3.5 pb-[max(1rem,env(safe-area-inset-bottom))] sm:px-6 sm:pb-4">
                 <button
                   type="button"
                   disabled={loading}
                   onClick={() => setOpen(false)}
-                  className="rounded-xl border border-white/15 px-4 py-2 text-xs text-neutral-300 hover:text-white"
+                  className="h-10 rounded-xl border border-white/15 px-4 text-xs text-neutral-300 hover:text-white"
                 >
                   Cancel
                 </button>
                 <button
                   type="submit"
                   disabled={loading}
-                  className="inline-flex items-center gap-2 rounded-xl bg-[#FF5416] px-5 py-2 text-xs font-semibold text-white hover:bg-[#FF672F] disabled:opacity-60"
+                  className="inline-flex h-10 items-center gap-2 rounded-xl bg-[#FF5416] px-5 text-xs font-semibold text-white hover:bg-[#FF672F] disabled:opacity-60"
                 >
                   {loading && <Loader2 className="h-3.5 w-3.5 animate-spin" />}
                   {loading

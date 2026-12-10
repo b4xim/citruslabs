@@ -121,6 +121,15 @@ export default async function AdminLibraryPage({
   const categoryNames = allCategories.map((c) => c.name);
   const tagNames = allTags.map((t) => t.name);
 
+  function buildPageHref(nextPage: number): string {
+    const params = new URLSearchParams();
+    if (q) params.set("q", q);
+    if (tierFilter) params.set("tier", tierFilter);
+    if (mobileFilter) params.set("mobile", "1");
+    params.set("page", String(nextPage));
+    return `${uiBase}/library?${params.toString()}`;
+  }
+
   return (
     <AdminShell
       adminEmail={admin.email}
@@ -130,18 +139,18 @@ export default async function AdminLibraryPage({
       title="Wallpaper Library"
       subtitle="Upload new artworks with metadata, edit details, publish/unpublish with audit logging, and inspect storage footprint."
     >
-      <div className="grid gap-4 sm:grid-cols-3">
-        <div className="rounded-2xl border border-white/[0.08] bg-[#141414] p-5">
+      <div className="grid grid-cols-2 gap-3 sm:grid-cols-3 sm:gap-4">
+        <div className="rounded-2xl border border-white/[0.08] bg-[#141414] p-4 sm:p-5">
           <p className="text-xs text-neutral-400">Matching Artworks</p>
           <p className="mt-2 text-2xl font-semibold text-white">{totalCount}</p>
         </div>
-        <div className="rounded-2xl border border-white/[0.08] bg-[#141414] p-5">
+        <div className="rounded-2xl border border-white/[0.08] bg-[#141414] p-4 sm:p-5">
           <p className="text-xs text-neutral-400">Total Master Files</p>
           <p className="mt-2 text-2xl font-semibold text-white">
             {storageTotal._count._all}
           </p>
         </div>
-        <div className="rounded-2xl border border-white/[0.08] bg-[#141414] p-5">
+        <div className="col-span-2 rounded-2xl border border-white/[0.08] bg-[#141414] p-4 sm:col-span-1 sm:p-5">
           <p className="text-xs text-neutral-400">Total Storage Used</p>
           <p className="mt-2 text-2xl font-semibold text-[#FF7038]">
             {formatBytes(storageTotal._sum.sizeBytes ?? 0)}
@@ -152,14 +161,14 @@ export default async function AdminLibraryPage({
       <div className="flex flex-col gap-3 rounded-2xl border border-white/[0.08] bg-[#141414] p-4 lg:flex-row lg:items-center lg:justify-between">
         <form
           method="GET"
-          className="grid flex-1 gap-3 sm:grid-cols-5"
+          className="grid flex-1 grid-cols-2 gap-2.5 sm:grid-cols-5 sm:gap-3"
         >
           <input
             type="search"
             name="q"
             defaultValue={q}
             placeholder="Search title or slug..."
-            className="h-10 rounded-xl border border-white/10 bg-[#0B0B0B] px-3 text-xs text-white sm:col-span-2"
+            className="col-span-2 h-10 rounded-xl border border-white/10 bg-[#0B0B0B] px-3 text-xs text-white"
           />
           <select
             name="tier"
@@ -181,16 +190,16 @@ export default async function AdminLibraryPage({
           </select>
           <button
             type="submit"
-            className="h-10 rounded-xl border border-white/15 bg-[#1B1B1B] text-xs font-semibold text-white hover:border-white/30"
+            className="col-span-2 h-10 rounded-xl border border-white/15 bg-[#1B1B1B] text-xs font-semibold text-white hover:border-white/30 sm:col-span-1"
           >
             Filter Library
           </button>
         </form>
 
-        <div className="flex shrink-0 flex-wrap items-center gap-2">
+        <div className="flex flex-wrap items-center gap-2 sm:shrink-0">
           <Link
             href={`${uiBase}/settings#homepage-images`}
-            className="inline-flex h-10 items-center rounded-xl border border-white/15 bg-[#1B1B1B] px-4 text-xs font-semibold text-neutral-200 transition-colors hover:border-[#FF5416]/60 hover:text-white"
+            className="inline-flex h-10 flex-1 items-center justify-center rounded-xl border border-white/15 bg-[#1B1B1B] px-4 text-xs font-semibold text-neutral-200 transition-colors hover:border-[#FF5416]/60 hover:text-white sm:flex-initial"
           >
             Homepage Images
           </Link>
@@ -203,8 +212,104 @@ export default async function AdminLibraryPage({
         </div>
       </div>
 
-      <div className="rounded-2xl border border-white/[0.08] bg-[#141414] p-6">
-        <div className="overflow-x-auto">
+      <div className="rounded-2xl border border-white/[0.08] bg-[#141414] p-4 sm:p-6">
+        {/* Mobile card list */}
+        <div className="space-y-3 md:hidden">
+          {rows.map((r) => {
+            const thumbUrl = r.thumbnail_key
+              ? storage.getPublicUrl(r.thumbnail_key)
+              : null;
+            const mobileThumbUrl = r.mobile_thumbnail_key
+              ? storage.getPublicUrl(r.mobile_thumbnail_key)
+              : null;
+            return (
+              <div
+                key={r.wallpaper_id}
+                className="rounded-2xl border border-white/[0.08] bg-[#0B0B0B] p-3.5"
+              >
+                <div className="flex items-start gap-3">
+                  <div className="h-14 w-20 shrink-0 overflow-hidden rounded-xl border border-white/10 bg-[#141414]">
+                    {thumbUrl && (
+                      <img
+                        src={thumbUrl}
+                        alt={r.title}
+                        className="h-full w-full object-cover"
+                      />
+                    )}
+                  </div>
+                  <div className="min-w-0 flex-1">
+                    <div className="flex flex-wrap items-center gap-1.5">
+                      <p className="truncate text-sm font-semibold text-white">
+                        {r.title}
+                      </p>
+                      {r.mobile_only ? (
+                        <span className="rounded-full border border-[#FF5416]/40 bg-[#FF5416]/15 px-2 py-0.5 text-[10px] font-medium text-[#FFB396]">
+                          Mobile
+                        </span>
+                      ) : r.mobile_thumbnail_key ? (
+                        <span className="rounded-full border border-white/15 bg-white/10 px-2 py-0.5 text-[10px] font-medium text-neutral-200">
+                          Dual Mobile
+                        </span>
+                      ) : null}
+                    </div>
+                    <p className="mt-0.5 truncate text-[11px] text-neutral-500">
+                      /{r.slug}
+                    </p>
+                    <div className="mt-1.5 flex flex-wrap items-center gap-x-3 gap-y-1 text-[11px] text-neutral-400">
+                      <span>{r.category_name}</span>
+                      <span className="text-neutral-200">{r.tier_required}</span>
+                      <span>{r.download_count} dl</span>
+                      <span>{formatBytes(Number(r.storage_bytes))}</span>
+                    </div>
+                  </div>
+                </div>
+
+                <div className="mt-3 flex flex-wrap items-center justify-between gap-2 border-t border-white/[0.06] pt-3">
+                  <PublishToggleButton
+                    wallpaperId={r.wallpaper_id}
+                    title={r.title}
+                    published={r.published}
+                    apiBasePath={apiBase}
+                  />
+                  <div className="flex items-center gap-2">
+                    <AdminWallpaperFormButton
+                      mode="edit"
+                      apiBasePath={apiBase}
+                      categories={categoryNames}
+                      suggestedTags={tagNames}
+                      initial={{
+                        id: r.wallpaper_id,
+                        title: r.title,
+                        slug: r.slug,
+                        description: r.description ?? "",
+                        categoryName: r.category_name,
+                        tags: r.tag_names ?? [],
+                        tierRequired: r.tier_required,
+                        orientation: r.orientation,
+                        published: r.published,
+                        mobileOnly: r.mobile_only,
+                        thumbnailUrl: thumbUrl,
+                        mobileThumbnailUrl: mobileThumbUrl,
+                      }}
+                    />
+                    <DeleteWallpaperButton
+                      wallpaperId={r.wallpaper_id}
+                      title={r.title}
+                      apiBasePath={apiBase}
+                    />
+                  </div>
+                </div>
+              </div>
+            );
+          })}
+          {rows.length === 0 && (
+            <p className="py-8 text-center text-xs text-neutral-500">
+              No wallpapers match this filter.
+            </p>
+          )}
+        </div>
+
+        <div className="hidden overflow-x-auto md:block">
           <table className="w-full text-left text-xs">
             <thead className="border-b border-white/10 text-neutral-400">
               <tr>
@@ -316,16 +421,16 @@ export default async function AdminLibraryPage({
           <div className="flex gap-2">
             {page > 1 && (
               <Link
-                href={`${uiBase}/library?page=${page - 1}`}
-                className="rounded-full border border-white/10 px-3 py-1 hover:text-white"
+                href={buildPageHref(page - 1)}
+                className="inline-flex min-h-[34px] items-center rounded-full border border-white/10 px-3.5 py-1 hover:text-white"
               >
                 Previous
               </Link>
             )}
             {page < totalPages && (
               <Link
-                href={`${uiBase}/library?page=${page + 1}`}
-                className="rounded-full border border-white/10 px-3 py-1 hover:text-white"
+                href={buildPageHref(page + 1)}
+                className="inline-flex min-h-[34px] items-center rounded-full border border-white/10 px-3.5 py-1 hover:text-white"
               >
                 Next
               </Link>

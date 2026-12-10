@@ -26,3 +26,25 @@
 .pro-gradient-card {
   background: linear-gradient(155deg, #ff6c2f 0%, #ff4d12 52%, #c63000 100%);
 }
+
+/* Mobile PWA / iOS Web App ergonomics for Admin Console */
+.admin-pwa-root {
+  -webkit-tap-highlight-color: transparent;
+}
+
+@media (max-width: 1023px) {
+  .admin-pwa-root input:not([type="checkbox"]):not([type="radio"]):not([type="file"]),
+  .admin-pwa-root select,
+  .admin-pwa-root textarea {
+    font-size: 16px;
+  }
+}
+
+.no-scrollbar::-webkit-scrollbar {
+  display: none;
+}
+
+.no-scrollbar {
+  -ms-overflow-style: none;
+  scrollbar-width: none;
+}

@@ -262,7 +262,7 @@ export function AdminSettingsClient({
       {/* Top Grid: Account Password & Maintenance Mode */}
       <div className="grid gap-6 xl:grid-cols-2">
         {/* Change Own Password */}
-        <section className="rounded-2xl border border-white/[0.08] bg-[#141414] p-6">
+        <section className="rounded-2xl border border-white/[0.08] bg-[#141414] p-4 sm:p-6">
           <div className="flex items-start justify-between gap-4 border-b border-white/[0.08] pb-4">
             <div className="flex items-center gap-3">
               <div className="flex h-9 w-9 items-center justify-center rounded-xl border border-white/10 bg-[#1B1B1B] text-[#FF7038]">
@@ -361,7 +361,7 @@ export function AdminSettingsClient({
 
         {/* Maintenance Mode (Superadmin Only) */}
         {isSuperAdmin ? (
-          <section className="rounded-2xl border border-white/[0.08] bg-[#141414] p-6">
+          <section className="rounded-2xl border border-white/[0.08] bg-[#141414] p-4 sm:p-6">
             <div className="flex items-start justify-between gap-4 border-b border-white/[0.08] pb-4">
               <div className="flex items-center gap-3">
                 <div className="flex h-9 w-9 items-center justify-center rounded-xl border border-white/10 bg-[#1B1B1B] text-[#FF7038]">
@@ -466,7 +466,7 @@ export function AdminSettingsClient({
       {/* Superadmin Only: Add Admin User + Admin Directory */}
       {isSuperAdmin && adminUsers && (
         <div className="space-y-6">
-          <section className="rounded-2xl border border-white/[0.08] bg-[#141414] p-6">
+          <section className="rounded-2xl border border-white/[0.08] bg-[#141414] p-4 sm:p-6">
             <div className="flex items-center gap-3 border-b border-white/[0.08] pb-4">
               <div className="flex h-9 w-9 items-center justify-center rounded-xl border border-white/10 bg-[#1B1B1B] text-[#FF7038]">
                 <UserPlus className="h-4 w-4" />
@@ -574,7 +574,7 @@ export function AdminSettingsClient({
             )}
           </section>
 
-          <section className="rounded-2xl border border-white/[0.08] bg-[#141414] p-6">
+          <section className="rounded-2xl border border-white/[0.08] bg-[#141414] p-4 sm:p-6">
             <div className="mb-4 flex flex-wrap items-center justify-between gap-4">
               <div className="flex items-center gap-2.5">
                 <ShieldCheck className="h-4 w-4 text-[#FF7038]" />
@@ -752,8 +752,8 @@ export function AdminSettingsClient({
 
       {/* Inline Password Reset Dialog */}
       {resetPasswordUser && (
-        <div className="fixed inset-0 z-50 flex items-center justify-center bg-black/75 p-4 backdrop-blur-sm">
-          <div className="w-full max-w-sm rounded-2xl border border-white/15 bg-[#151515] p-6">
+        <div className="fixed inset-0 z-50 flex items-end justify-center bg-black/75 p-0 backdrop-blur-sm sm:items-center sm:p-4">
+          <div className="w-full max-w-sm rounded-t-3xl border border-white/15 bg-[#151515] px-6 pt-6 pb-[max(1.5rem,env(safe-area-inset-bottom))] sm:rounded-2xl sm:p-6">
             <h3 className="text-base font-semibold text-white">
               Reset Admin Password
             </h3>

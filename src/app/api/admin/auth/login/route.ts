@@ -1,7 +1,7 @@
 import { NextRequest, NextResponse } from "next/server";
 import { z } from "zod";
 import {
-  ADMIN_SESSION_COOKIE_NAME,
+  attachAdminSessionCookie,
   authenticateAdminWithPassword,
 } from "@/lib/admin/auth";
 import { getAdminUiBasePath, isRequestOnAdminHost } from "@/lib/admin/gate";
@@ -70,13 +70,7 @@ export async function POST(req: NextRequest) {
     redirectTo: `${basePath}/totp`,
   });
 
-  res.cookies.set(ADMIN_SESSION_COOKIE_NAME, result.sessionToken, {
-    httpOnly: true,
-    sameSite: "strict",
-    secure: process.env.NODE_ENV === "production",
-    path: "/",
-    expires: result.expiresAt,
-  });
+  attachAdminSessionCookie(res, result.sessionToken, result.expiresAt);
 
   return res;
 }

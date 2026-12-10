@@ -84,11 +84,11 @@ export default async function AdminSystemHealthPage() {
       title="System Health"
       subtitle="Failed webhooks with replay, failed/bounced emails, error summary, rate-limit counters, and latest backup status."
     >
-      <div className="grid gap-4 sm:grid-cols-2 lg:grid-cols-4">
-        <div className="rounded-2xl border border-white/[0.08] bg-[#141414] p-5">
+      <div className="grid grid-cols-2 gap-3 sm:gap-4 lg:grid-cols-4">
+        <div className="rounded-2xl border border-white/[0.08] bg-[#141414] p-4 sm:p-5">
           <p className="text-xs text-neutral-400">Failed Webhooks</p>
           <p
-            className={`mt-2 text-3xl font-semibold ${
+            className={`mt-2 text-2xl font-semibold sm:text-3xl ${
               webhookFailureCount > 0 ? "text-[#FF5416]" : "text-white"
             }`}
           >
@@ -96,10 +96,10 @@ export default async function AdminSystemHealthPage() {
           </p>
         </div>
 
-        <div className="rounded-2xl border border-white/[0.08] bg-[#141414] p-5">
+        <div className="rounded-2xl border border-white/[0.08] bg-[#141414] p-4 sm:p-5">
           <p className="text-xs text-neutral-400">Failed / Bounced Emails</p>
           <p
-            className={`mt-2 text-3xl font-semibold ${
+            className={`mt-2 text-2xl font-semibold sm:text-3xl ${
               emailFailureCount > 0 ? "text-red-400" : "text-white"
             }`}
           >
@@ -107,14 +107,14 @@ export default async function AdminSystemHealthPage() {
           </p>
         </div>
 
-        <div className="rounded-2xl border border-white/[0.08] bg-[#141414] p-5">
+        <div className="rounded-2xl border border-white/[0.08] bg-[#141414] p-4 sm:p-5">
           <p className="text-xs text-neutral-400">Total Rate-Limit Hits</p>
-          <p className="mt-2 text-3xl font-semibold text-white">
+          <p className="mt-2 text-2xl font-semibold text-white sm:text-3xl">
             {totalRateLimits}
           </p>
         </div>
 
-        <div className="rounded-2xl border border-white/[0.08] bg-[#141414] p-5">
+        <div className="rounded-2xl border border-white/[0.08] bg-[#141414] p-4 sm:p-5">
           <p className="text-xs text-neutral-400">Latest DB Backup</p>
           <p className="mt-2 text-sm font-semibold text-white">
             {backupStatus ? backupStatus.status.toUpperCase() : "Not configured"}
@@ -128,8 +128,8 @@ export default async function AdminSystemHealthPage() {
       </div>
 
       {/* Failed Webhooks */}
-      <section className="rounded-2xl border border-white/[0.08] bg-[#141414] p-6">
-        <div className="flex items-center justify-between gap-4">
+      <section className="rounded-2xl border border-white/[0.08] bg-[#141414] p-4 sm:p-6">
+        <div className="flex flex-wrap items-center justify-between gap-2 sm:gap-4">
           <h2 className="text-sm font-semibold text-white">
             Failed Webhook Events
           </h2>
@@ -192,7 +192,7 @@ export default async function AdminSystemHealthPage() {
 
       {/* Rate-Limit Breakdown & Failed Emails */}
       <div className="grid gap-5 lg:grid-cols-2">
-        <section className="rounded-2xl border border-white/[0.08] bg-[#141414] p-6">
+        <section className="rounded-2xl border border-white/[0.08] bg-[#141414] p-4 sm:p-6">
           <h2 className="text-sm font-semibold text-white">
             Rate-Limit Hits by Scope
           </h2>
@@ -200,10 +200,10 @@ export default async function AdminSystemHealthPage() {
             {rateLimitSummary.map((r) => (
               <li
                 key={r.scope}
-                className="flex justify-between py-2.5 text-neutral-300"
+                className="flex justify-between gap-3 py-2.5 text-neutral-300"
               >
-                <span className="font-mono text-[#FF7038]">{r.scope}</span>
-                <span className="font-medium text-white">{r._count._all}</span>
+                <span className="truncate font-mono text-[#FF7038]">{r.scope}</span>
+                <span className="shrink-0 font-medium text-white">{r._count._all}</span>
               </li>
             ))}
             {rateLimitSummary.length === 0 && (
@@ -212,7 +212,7 @@ export default async function AdminSystemHealthPage() {
           </ul>
         </section>
 
-        <section className="rounded-2xl border border-white/[0.08] bg-[#141414] p-6">
+        <section className="rounded-2xl border border-white/[0.08] bg-[#141414] p-4 sm:p-6">
           <h2 className="text-sm font-semibold text-white">
             Failed / Bounced Emails
           </h2>

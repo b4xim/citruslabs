@@ -80,7 +80,7 @@ export default async function AdminUsersPage({
     >
       <form
         method="GET"
-        className="flex flex-wrap gap-3 rounded-2xl border border-white/[0.08] bg-[#141414] p-4"
+        className="flex flex-col gap-3 rounded-2xl border border-white/[0.08] bg-[#141414] p-4 sm:flex-row"
       >
         <input
           type="search"
@@ -97,8 +97,77 @@ export default async function AdminUsersPage({
         </button>
       </form>
 
-      <div className="rounded-2xl border border-white/[0.08] bg-[#141414] p-6">
-        <div className="overflow-x-auto">
+      <div className="rounded-2xl border border-white/[0.08] bg-[#141414] p-4 sm:p-6">
+        {/* Mobile user cards */}
+        <div className="space-y-3 md:hidden">
+          {users.map((u) => {
+            const tier = resolveHighestActiveTier(u.entitlements);
+            const act = activityMap.get(u.id);
+            const flags = computeSuspiciousFlags({
+              downloads24h: act?.downloads_24h ?? 0,
+              distinctIps24h: act?.ips_24h ?? 0,
+              hasFlaggedEntitlement: u.entitlements.some(
+                (e) => e.flaggedForReview
+              ),
+              hasDispute: u.orders.some((o) => o.status === "DISPUTED"),
+            });
+
+            return (
+              <div
+                key={u.id}
+                className="rounded-2xl border border-white/[0.08] bg-[#0B0B0B] p-3.5 text-xs"
+              >
+                <div className="flex items-start justify-between gap-2">
+                  <p className="min-w-0 break-all font-medium text-white">
+                    {u.email}
+                  </p>
+                  <span className="shrink-0 rounded-full border border-white/15 bg-[#161616] px-2.5 py-0.5 text-[10px] font-semibold text-neutral-200">
+                    {tier}
+                  </span>
+                </div>
+
+                <div className="mt-2 flex flex-wrap items-center gap-x-4 gap-y-1 text-[11px] text-neutral-400">
+                  <span>{u._count.orders} orders</span>
+                  <span>
+                    {act?.downloads_24h ?? 0} / {u._count.downloads} dl (24h/tot)
+                  </span>
+                </div>
+
+                <div className="mt-3 flex flex-wrap items-center justify-between gap-2 border-t border-white/[0.06] pt-2.5">
+                  <div>
+                    {flags.length > 0 ? (
+                      <div className="flex flex-wrap gap-1">
+                        {flags.map((f) => (
+                          <span
+                            key={f}
+                            className="rounded-full border border-red-500/35 bg-red-500/15 px-2 py-0.5 text-[10px] text-red-300"
+                          >
+                            {f}
+                          </span>
+                        ))}
+                      </div>
+                    ) : (
+                      <span className="text-[11px] text-neutral-500">Clean</span>
+                    )}
+                  </div>
+                  <Link
+                    href={`${uiBase}/users/${u.id}`}
+                    className="inline-flex min-h-[34px] items-center rounded-full border border-[#FF5416]/40 bg-[#FF5416]/10 px-3 text-xs font-medium text-[#FF7038] hover:bg-[#FF5416]/20"
+                  >
+                    Details →
+                  </Link>
+                </div>
+              </div>
+            );
+          })}
+          {users.length === 0 && (
+            <p className="py-6 text-center text-xs text-neutral-500">
+              No matching users.
+            </p>
+          )}
+        </div>
+
+        <div className="hidden overflow-x-auto md:block">
           <table className="w-full text-left text-xs">
             <thead className="border-b border-white/10 text-neutral-400">
               <tr>

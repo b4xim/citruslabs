@@ -57,7 +57,7 @@ export default async function AdminPaymentsPage() {
       subtitle={`${orders.length} recent orders · ${webhookEvents.length} recent webhooks`}
     >
         {/* Orders Table */}
-        <section className="rounded-[24px] border border-white/[0.08] bg-[#141414] p-6">
+        <section className="rounded-[24px] border border-white/[0.08] bg-[#141414] p-4 sm:p-6">
           <h2 className="text-lg font-semibold text-white">Recent Orders</h2>
           <div className="mt-4 overflow-x-auto">
             <table className="w-full text-left text-xs">
@@ -109,7 +109,7 @@ export default async function AdminPaymentsPage() {
         </section>
 
         {/* Webhook Events Table */}
-        <section className="rounded-[24px] border border-white/[0.08] bg-[#141414] p-6">
+        <section className="rounded-[24px] border border-white/[0.08] bg-[#141414] p-4 sm:p-6">
           <h2 className="text-lg font-semibold text-white">Webhook Events</h2>
           <div className="mt-4 overflow-x-auto">
             <table className="w-full text-left text-xs">

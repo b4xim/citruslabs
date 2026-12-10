@@ -228,7 +228,7 @@ export function AdminHomepageSettingsCard({
   return (
     <section
       id="homepage-images"
-      className="rounded-2xl border border-white/[0.08] bg-[#141414] p-6"
+      className="rounded-2xl border border-white/[0.08] bg-[#141414] p-4 sm:p-6"
     >
       <div className="flex flex-wrap items-start justify-between gap-4 border-b border-white/[0.08] pb-4">
         <div className="flex items-center gap-3">

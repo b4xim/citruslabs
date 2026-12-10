@@ -27,8 +27,8 @@ export default async function AdminTotpPage() {
   }
 
   return (
-    <main className="flex min-h-screen items-center justify-center bg-[#0B0B0B] px-6 text-white">
-      <div className="w-full max-w-sm rounded-[24px] border border-white/10 bg-[#141414] p-7">
+    <main className="admin-pwa-root flex min-h-[100dvh] items-center justify-center bg-[#0B0B0B] px-4 pb-[max(2rem,env(safe-area-inset-bottom))] pt-[max(2rem,env(safe-area-inset-top))] text-white sm:px-6">
+      <div className="w-full max-w-sm rounded-[24px] border border-white/10 bg-[#141414] p-6 sm:p-7">
         <img
           src="/brand/logo-lockup.png"
           alt="CitrusLabs"

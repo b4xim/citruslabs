@@ -76,10 +76,12 @@ export function evaluateAdminGate(params: {
   if (
     pathname.startsWith("/_next") ||
     pathname.startsWith("/brand/") ||
+    pathname.startsWith("/pwa/") ||
     pathname.startsWith("/api/media/") ||
     pathname === "/favicon.ico" ||
     pathname === "/icon.png" ||
-    pathname === "/apple-icon.png"
+    pathname === "/apple-icon.png" ||
+    pathname === "/sw.js"
   ) {
     return { action: "allow_admin_asset" };
   }

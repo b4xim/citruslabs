@@ -152,6 +152,17 @@ export default async function AdminSalesPage({
     ...(sp.currency ? { currency: sp.currency } : {}),
   }).toString();
 
+  function buildPageHref(nextPage: number): string {
+    const params = new URLSearchParams();
+    if (sp.provider) params.set("provider", sp.provider);
+    if (sp.tier) params.set("tier", sp.tier);
+    if (sp.status) params.set("status", sp.status);
+    if (sp.currency) params.set("currency", sp.currency);
+    if (granularity) params.set("granularity", granularity);
+    params.set("page", String(nextPage));
+    return `${uiBase}/sales?${params.toString()}`;
+  }
+
   return (
     <AdminShell
       adminEmail={admin.email}
@@ -162,10 +173,10 @@ export default async function AdminSalesPage({
       subtitle="Separated USD and INR reporting, provider/tier breakdowns, and CSV export."
     >
       {/* Top KPI Cards */}
-      <div className="grid gap-4 sm:grid-cols-2 lg:grid-cols-4">
-        <div className="rounded-2xl border border-white/[0.08] bg-[#141414] p-5">
+      <div className="grid grid-cols-2 gap-3 sm:gap-4 lg:grid-cols-4">
+        <div className="rounded-2xl border border-white/[0.08] bg-[#141414] p-4 sm:p-5">
           <p className="text-xs text-neutral-400">USD Revenue (AOV)</p>
-          <p className="mt-2 text-2xl font-semibold text-white">
+          <p className="mt-2 text-xl font-semibold text-white sm:text-2xl">
             {formatCurrencyAmount(totals.usdMinor, "USD")}
           </p>
           <p className="mt-1 text-[11px] text-neutral-500">
@@ -173,9 +184,9 @@ export default async function AdminSalesPage({
           </p>
         </div>
 
-        <div className="rounded-2xl border border-white/[0.08] bg-[#141414] p-5">
+        <div className="rounded-2xl border border-white/[0.08] bg-[#141414] p-4 sm:p-5">
           <p className="text-xs text-neutral-400">INR Revenue (AOV)</p>
-          <p className="mt-2 text-2xl font-semibold text-[#FF7038]">
+          <p className="mt-2 text-xl font-semibold text-[#FF7038] sm:text-2xl">
             {formatCurrencyAmount(totals.inrMinor, "INR")}
           </p>
           <p className="mt-1 text-[11px] text-neutral-500">
@@ -183,9 +194,9 @@ export default async function AdminSalesPage({
           </p>
         </div>
 
-        <div className="rounded-2xl border border-white/[0.08] bg-[#141414] p-5">
+        <div className="rounded-2xl border border-white/[0.08] bg-[#141414] p-4 sm:p-5">
           <p className="text-xs text-neutral-400">Refund / Dispute Rate</p>
-          <p className="mt-2 text-2xl font-semibold text-white">
+          <p className="mt-2 text-xl font-semibold text-white sm:text-2xl">
             {refundRatePct}%
           </p>
           <p className="mt-1 text-[11px] text-neutral-500">
@@ -193,11 +204,11 @@ export default async function AdminSalesPage({
           </p>
         </div>
 
-        <div className="flex flex-col justify-between rounded-2xl border border-white/[0.08] bg-[#141414] p-5">
+        <div className="flex flex-col justify-between rounded-2xl border border-white/[0.08] bg-[#141414] p-4 sm:p-5">
           <p className="text-xs text-neutral-400">Export Filtered Orders</p>
           <a
             href={`${apiBase}/sales/export${exportQuery ? `?${exportQuery}` : ""}`}
-            className="mt-3 inline-flex items-center justify-center gap-2 rounded-full bg-[#FF5416] px-4 py-2 text-xs font-medium text-white hover:bg-[#FF672F]"
+            className="mt-3 inline-flex min-h-[38px] items-center justify-center gap-2 rounded-full bg-[#FF5416] px-4 py-2 text-xs font-medium text-white hover:bg-[#FF672F]"
           >
             <Download className="h-3.5 w-3.5" />
             <span>Download CSV</span>
@@ -208,7 +219,7 @@ export default async function AdminSalesPage({
       {/* Filters + Granularity */}
       <form
         method="GET"
-        className="grid gap-3 rounded-2xl border border-white/[0.08] bg-[#141414] p-4 sm:grid-cols-6"
+        className="grid grid-cols-2 gap-2.5 rounded-2xl border border-white/[0.08] bg-[#141414] p-4 sm:grid-cols-3 sm:gap-3 lg:grid-cols-6"
       >
         <select
           name="provider"
@@ -337,11 +348,61 @@ export default async function AdminSalesPage({
       </div>
 
       {/* Paginated Orders Table */}
-      <div className="rounded-2xl border border-white/[0.08] bg-[#141414] p-6">
+      <div className="rounded-2xl border border-white/[0.08] bg-[#141414] p-4 sm:p-6">
         <h2 className="text-sm font-semibold text-white">
           Orders ({totalOrders})
         </h2>
-        <div className="mt-4 overflow-x-auto">
+
+        {/* Mobile order cards */}
+        <div className="mt-4 space-y-3 md:hidden">
+          {orders.map((o) => (
+            <div
+              key={o.id}
+              className="rounded-2xl border border-white/[0.08] bg-[#0B0B0B] p-3.5 text-xs"
+            >
+              <div className="flex items-start justify-between gap-2">
+                <div className="min-w-0">
+                  <p className="truncate font-medium text-white">
+                    {o.customerEmail}
+                  </p>
+                  <p className="mt-0.5 text-[11px] uppercase text-neutral-400">
+                    {fromPrismaProvider(o.provider)} · {o.tier}
+                  </p>
+                </div>
+                <div className="shrink-0 text-right">
+                  <p className="font-semibold text-white">
+                    {formatCurrencyAmount(o.amount, o.currency)} {o.currency}
+                  </p>
+                  <span className="mt-0.5 inline-block rounded-full border border-white/10 bg-[#151515] px-2 py-0.5 text-[10px] uppercase text-neutral-300">
+                    {o.status}
+                  </span>
+                </div>
+              </div>
+
+              <p className="mt-2 truncate font-mono text-[10px] text-neutral-500">
+                {o.providerPaymentId ?? o.providerOrderId ?? o.id}
+              </p>
+
+              <div className="mt-2.5 flex flex-wrap items-center justify-between gap-2 border-t border-white/[0.06] pt-2.5">
+                <span className="text-[11px] text-neutral-500">
+                  {o.createdAt.toISOString().slice(0, 16).replace("T", " ")}
+                </span>
+                <AdminOrderActions
+                  orderId={o.id}
+                  status={o.status}
+                  apiBasePath={apiBase}
+                />
+              </div>
+            </div>
+          ))}
+          {orders.length === 0 && (
+            <p className="py-6 text-center text-xs text-neutral-500">
+              No matching orders.
+            </p>
+          )}
+        </div>
+
+        <div className="mt-4 hidden overflow-x-auto md:block">
           <table className="w-full text-left text-xs">
             <thead className="border-b border-white/10 text-neutral-400">
               <tr>
@@ -400,16 +461,16 @@ export default async function AdminSalesPage({
           <div className="flex gap-2">
             {page > 1 && (
               <Link
-                href={`${uiBase}/sales?page=${page - 1}`}
-                className="rounded-full border border-white/10 px-3 py-1 hover:text-white"
+                href={buildPageHref(page - 1)}
+                className="inline-flex min-h-[34px] items-center rounded-full border border-white/10 px-3.5 py-1 hover:text-white"
               >
                 Previous
               </Link>
             )}
             {page < totalPages && (
               <Link
-                href={`${uiBase}/sales?page=${page + 1}`}
-                className="rounded-full border border-white/10 px-3 py-1 hover:text-white"
+                href={buildPageHref(page + 1)}
+                className="inline-flex min-h-[34px] items-center rounded-full border border-white/10 px-3.5 py-1 hover:text-white"
               >
                 Next
               </Link>

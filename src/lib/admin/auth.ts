@@ -19,7 +19,9 @@ import {
 
 export const ADMIN_SESSION_COOKIE_NAME = "citruslabs_admin_session";
 export const ADMIN_PENDING_TOTP_COOKIE_NAME = "citruslabs_admin_pending_totp";
-const ADMIN_SESSION_TTL_HOURS = 12;
+export const ADMIN_SESSION_TTL_DAYS = 7;
+export const ADMIN_SESSION_TTL_SECONDS = ADMIN_SESSION_TTL_DAYS * 24 * 60 * 60;
+const ADMIN_SESSION_TTL_MS = ADMIN_SESSION_TTL_SECONDS * 1000;
 const MAX_AUTH_FAILURES = 5;
 const LOCKOUT_MINUTES = 15;
 
@@ -239,9 +241,7 @@ export async function authenticateAdminWithPassword(params: {
   }
 
   const sessionToken = crypto.randomBytes(32).toString("hex");
-  const expiresAt = new Date(
-    Date.now() + ADMIN_SESSION_TTL_HOURS * 60 * 60 * 1000
-  );
+  const expiresAt = new Date(Date.now() + ADMIN_SESSION_TTL_MS);
 
   await prisma.$transaction([
     prisma.adminUser.update({
@@ -396,13 +396,47 @@ export async function requireSuperAdminApi(req: NextRequest): Promise<
   return { ok: true, admin };
 }
 
+export function attachAdminSessionCookie(
+  res: {
+    cookies: {
+      set: (
+        name: string,
+        value: string,
+        options: {
+          httpOnly?: boolean;
+          sameSite?: "lax" | "strict" | "none";
+          secure?: boolean;
+          path?: string;
+          expires?: Date;
+          maxAge?: number;
+        }
+      ) => void;
+    };
+  },
+  sessionToken: string,
+  expiresAt: Date
+): void {
+  const maxAge = Math.max(
+    1,
+    Math.floor((expiresAt.getTime() - Date.now()) / 1000)
+  );
+  res.cookies.set(ADMIN_SESSION_COOKIE_NAME, sessionToken, {
+    httpOnly: true,
+    sameSite: "lax",
+    secure: process.env.NODE_ENV === "production",
+    path: "/",
+    expires: expiresAt,
+    maxAge,
+  });
+}
+
 export async function verifyOrEnrollAdminTotp(params: {
   session: VerifiedAdminContext;
   code: string;
   pendingTotpSecret?: string;
   ip: string;
 }): Promise<
-  | { ok: true; recoveryCodes?: string[] }
+  | { ok: true; expiresAt: Date; recoveryCodes?: string[] }
   | { ok: false; error: string; locked?: boolean }
 > {
   const adminUser = await prisma.adminUser.findUnique({
@@ -443,6 +477,7 @@ export async function verifyOrEnrollAdminTotp(params: {
 
     const encrypted = encryptAdminSecret(params.pendingTotpSecret, appSecret);
     const { plaintextCodes, codeHashes } = generateRecoveryCodes(8);
+    const verifiedExpiresAt = new Date(Date.now() + ADMIN_SESSION_TTL_MS);
 
     await prisma.$transaction(async (tx) => {
       await tx.adminUser.update({
@@ -466,7 +501,10 @@ export async function verifyOrEnrollAdminTotp(params: {
       });
       await tx.adminSession.update({
         where: { id: params.session.sessionId },
-        data: { totpVerified: true },
+        data: {
+          totpVerified: true,
+          expires: verifiedExpiresAt,
+        },
       });
     });
 
@@ -477,7 +515,11 @@ export async function verifyOrEnrollAdminTotp(params: {
       ip: params.ip,
     });
 
-    return { ok: true, recoveryCodes: plaintextCodes };
+    return {
+      ok: true,
+      expiresAt: verifiedExpiresAt,
+      recoveryCodes: plaintextCodes,
+    };
   }
 
   // Standard verification path (TOTP or recovery code)
@@ -525,6 +567,8 @@ export async function verifyOrEnrollAdminTotp(params: {
     };
   }
 
+  const verifiedExpiresAt = new Date(Date.now() + ADMIN_SESSION_TTL_MS);
+
   await prisma.$transaction([
     prisma.adminUser.update({
       where: { id: adminUser.id },
@@ -536,7 +580,10 @@ export async function verifyOrEnrollAdminTotp(params: {
     }),
     prisma.adminSession.update({
       where: { id: params.session.sessionId },
-      data: { totpVerified: true },
+      data: {
+        totpVerified: true,
+        expires: verifiedExpiresAt,
+      },
     }),
   ]);
 
@@ -547,7 +594,7 @@ export async function verifyOrEnrollAdminTotp(params: {
     ip: params.ip,
   });
 
-  return { ok: true };
+  return { ok: true, expiresAt: verifiedExpiresAt };
 }
 
 async function recordFailedAttempt(
