@@ -1,4 +1,13 @@
+import type { Metadata } from "next";
 import { LegalPageShell } from "@/components/LegalPageShell";
+import { buildPageMetadata } from "@/lib/seo";
+
+export const metadata: Metadata = buildPageMetadata({
+  title: "Contact & Billing Support",
+  description:
+    "Reach CitrusLabs support for help with Razorpay or Dodo Payments orders, download access, or licensing questions.",
+  path: "/contact",
+});
 
 export default function ContactPage() {
   const supportEmail = process.env.SUPPORT_EMAIL ?? "support@citruslabs.co";

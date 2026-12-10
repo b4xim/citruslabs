@@ -1,4 +1,13 @@
+import type { Metadata } from "next";
 import { LegalPageShell } from "@/components/LegalPageShell";
+import { buildPageMetadata } from "@/lib/seo";
+
+export const metadata: Metadata = buildPageMetadata({
+  title: "Shipping & Digital Delivery Policy",
+  description:
+    "Instant digital delivery timeline and download access details for CitrusLabs Starter and Pro Vault memberships.",
+  path: "/shipping-policy",
+});
 
 export default function ShippingPolicyPage() {
   return (

@@ -1,3 +1,4 @@
+import type { Metadata } from "next";
 import Link from "next/link";
 import { redirect } from "next/navigation";
 import { Suspense } from "react";
@@ -12,8 +13,16 @@ import { canAccessWallpaperTier } from "@/lib/auth/entitlements";
 import { getCurrentUser } from "@/lib/auth/session";
 import { getPublicCategories, getPublicWallpapers } from "@/lib/catalog";
 import { prisma } from "@/lib/db";
+import { buildPageMetadata } from "@/lib/seo";
 
 export const dynamic = "force-dynamic";
+
+export const metadata: Metadata = buildPageMetadata({
+  title: "Member Vault",
+  description: "CitrusLabs members-only full-resolution wallpaper vault.",
+  path: "/vault",
+  robotsMode: "noindex-nofollow",
+});
 
 interface VaultPageProps {
   searchParams: Promise<{

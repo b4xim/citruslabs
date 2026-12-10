@@ -229,7 +229,8 @@ model Category {
   sortOrder   Int      @default(0) @map("sort_order")
   createdAt   DateTime @default(now()) @map("created_at")
 
-  wallpapers Wallpaper[]
+  wallpapers          Wallpaper[]
+  wallpaperCategories WallpaperCategory[]
 
   @@map("categories")
 }
@@ -254,7 +255,8 @@ model Wallpaper {
   createdAt      DateTime      @default(now()) @map("created_at")
   updatedAt      DateTime      @updatedAt @map("updated_at")
 
-  category   Category        @relation(fields: [categoryId], references: [id], onDelete: Restrict)
+  category   Category            @relation(fields: [categoryId], references: [id], onDelete: Restrict)
+  categories WallpaperCategory[]
   files      WallpaperFile[]
   tags       WallpaperTag[]
   favourites Favourite[]
@@ -302,6 +304,18 @@ model WallpaperTag {
 
   @@id([wallpaperId, tagId])
   @@map("wallpaper_tags")
+}
+
+model WallpaperCategory {
+  wallpaperId String @map("wallpaper_id")
+  categoryId  String @map("category_id")
+
+  wallpaper Wallpaper @relation(fields: [wallpaperId], references: [id], onDelete: Cascade)
+  category  Category  @relation(fields: [categoryId], references: [id], onDelete: Cascade)
+
+  @@id([wallpaperId, categoryId])
+  @@index([categoryId])
+  @@map("wallpaper_categories")
 }
 
 model Favourite {

@@ -1,4 +1,13 @@
+import type { Metadata } from "next";
 import { LegalPageShell } from "@/components/LegalPageShell";
+import { buildPageMetadata } from "@/lib/seo";
+
+export const metadata: Metadata = buildPageMetadata({
+  title: "Refund & Cancellation Policy",
+  description:
+    "Refund, duplicate charge, and digital membership cancellation policy for CitrusLabs purchases in USD and INR.",
+  path: "/refund-policy",
+});
 
 export default function RefundPolicyPage() {
   return (

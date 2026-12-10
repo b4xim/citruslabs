@@ -1,4 +1,13 @@
+import type { Metadata } from "next";
 import { LegalPageShell } from "@/components/LegalPageShell";
+import { buildPageMetadata } from "@/lib/seo";
+
+export const metadata: Metadata = buildPageMetadata({
+  title: "Personal-Use Wallpaper Licence",
+  description:
+    "Personal-use licensing rights and restrictions for all free, Starter, and Pro Vault digital wallpapers on CitrusLabs.",
+  path: "/licence",
+});
 
 export default function LicencePage() {
   return (

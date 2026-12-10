@@ -337,6 +337,7 @@ describe("Admin settings passwords, RBAC, and maintenance mode", () => {
         mobileOnly: false,
         mobilePreviewUrl: "/api/media/sea-mobile.jpg",
         category: { slug: "coastal" },
+        categories: [{ slug: "coastal" }, { slug: "alpine-sky" }],
       },
       {
         id: "sky_desktop",
@@ -364,7 +365,7 @@ describe("Admin settings passwords, RBAC, and maintenance mode", () => {
       "oil_desktop_only",
     ]);
 
-    // Explicit selection + hidden second slot
+    // Explicit selection + hidden second slot (includes wallpapers linked via additional categories)
     const customSections = resolveHomepageCategorySections({
       categories,
       wallpapers,
@@ -372,6 +373,10 @@ describe("Admin settings passwords, RBAC, and maintenance mode", () => {
       maxPerSection: 6,
     });
     expect(customSections.map((s) => s.category.slug)).toEqual(["alpine-sky"]);
+    expect(customSections[0].desktopItems.map((w) => w.id)).toEqual([
+      "sea_desktop",
+      "sky_desktop",
+    ]);
 
     process.env.ADMIN_HOST = "admin.citruslabs.com";
     const sessionSpy = vi

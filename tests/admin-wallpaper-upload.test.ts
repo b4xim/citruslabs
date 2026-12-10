@@ -77,6 +77,10 @@ describe("Admin wallpaper upload validation & ingestion", () => {
     fd.append("title", "Amber Canyon Study");
     fd.append("description", "Warm ochre brushstrokes");
     fd.append("categoryName", "Atmospheric Landscapes");
+    fd.append(
+      "additionalCategories",
+      JSON.stringify(["Coastal & Maritime", "Atmospheric Landscapes", "Minimalist", "coastal-maritime"])
+    );
     fd.append("tags", "impasto, warm-ochre; impasto");
     fd.append("tierRequired", "starter");
     fd.append("orientation", "AUTO");
@@ -87,6 +91,7 @@ describe("Admin wallpaper upload validation & ingestion", () => {
     const parsed = await parseWallpaperMultipart(fd);
     expect(parsed.title).toBe("Amber Canyon Study");
     expect(parsed.categoryName).toBe("Atmospheric Landscapes");
+    expect(parsed.additionalCategories).toEqual(["Coastal & Maritime", "Minimalist"]);
     expect(parsed.tags).toEqual(["impasto", "warm-ochre"]);
     expect(parsed.tierRequired).toBe("STARTER");
     expect(parsed.orientation).toBeUndefined();
@@ -403,5 +408,62 @@ describe("Admin wallpaper upload validation & ingestion", () => {
       auditSpy.mockRestore();
       storageSpy.mockRestore();
     }
+  });
+
+  it("upserts and syncs primary and additional categories on ingest", async () => {
+    const storage = await makeTempStorage();
+    const imgBuf = await sharp({
+      create: {
+        width: 240,
+        height: 160,
+        channels: 3,
+        background: { r: 90, g: 140, b: 200 },
+      },
+    })
+      .jpeg()
+      .toBuffer();
+
+    const wpCatDelete = vi.fn(async () => ({}));
+    const wpCatCreate = vi.fn(async () => ({}));
+    let catSeq = 0;
+    const catUpsert = vi.fn(async ({ where }: { where: { slug: string } }) => ({
+      id: `cat_${++catSeq}_${where.slug}`,
+    }));
+    const wpUpsert = vi.fn(async () => ({ id: "wp_multi" }));
+
+    const multiPrisma = {
+      wallpaper: { findUnique: vi.fn(async () => null) },
+      category: { upsert: catUpsert },
+      tag: { upsert: vi.fn(async () => ({ id: "tag_1" })) },
+      $transaction: async (fn: (tx: unknown) => Promise<unknown>) =>
+        fn({
+          wallpaper: { upsert: wpUpsert, update: wpUpsert },
+          wallpaperCategory: { deleteMany: wpCatDelete, createMany: wpCatCreate },
+          wallpaperTag: { deleteMany: vi.fn(), createMany: vi.fn() },
+          wallpaperFile: { upsert: vi.fn(async () => ({})) },
+        }),
+    } as never;
+
+    await ingestWallpaperAsset({
+      prisma: multiPrisma,
+      storage,
+      sourceBuffer: imgBuf,
+      title: "Horizon Sea Study",
+      categoryName: "Atmospheric Landscapes",
+      additionalCategories: ["Coastal & Maritime", "Atmospheric Landscapes", "Abstract Minimal"],
+      tags: ["horizon"],
+      tierRequired: "PRO",
+    });
+
+    expect(catUpsert).toHaveBeenCalledTimes(3);
+    expect(wpCatDelete).toHaveBeenCalledWith({ where: { wallpaperId: "wp_multi" } });
+    expect(wpCatCreate).toHaveBeenCalledWith({
+      data: [
+        { wallpaperId: "wp_multi", categoryId: "cat_1_atmospheric-landscapes" },
+        { wallpaperId: "wp_multi", categoryId: "cat_2_coastal-maritime" },
+        { wallpaperId: "wp_multi", categoryId: "cat_3_abstract-minimal" },
+      ],
+      skipDuplicates: true,
+    });
   });
 });

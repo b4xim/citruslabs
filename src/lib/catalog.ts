@@ -39,6 +39,11 @@ export interface PublicWallpaperSummary {
     name: string;
     slug: string;
   };
+  categories: {
+    id: string;
+    name: string;
+    slug: string;
+  }[];
   tags: { id: string; name: string; slug: string }[];
   variants: {
     id: string;
@@ -59,7 +64,16 @@ export async function getPublicWallpapers(
   const where: Prisma.WallpaperWhereInput = {
     published: true,
     ...(filters.category
-      ? { category: { slug: filters.category } }
+      ? {
+          OR: [
+            { category: { slug: filters.category } },
+            {
+              categories: {
+                some: { category: { slug: filters.category } },
+              },
+            },
+          ],
+        }
       : {}),
     ...(filters.colorFamily ? { colorFamily: filters.colorFamily } : {}),
     ...(filters.tier ? { tierRequired: filters.tier } : {}),
@@ -111,6 +125,12 @@ export async function getPublicWallpapers(
       category: {
         select: { id: true, name: true, slug: true },
       },
+      categories: {
+        include: {
+          category: { select: { id: true, name: true, slug: true } },
+        },
+        orderBy: { category: { sortOrder: "asc" } },
+      },
       tags: {
         include: {
           tag: { select: { id: true, name: true, slug: true } },
@@ -149,6 +169,7 @@ function mapWallpaperSummary(
     mobilePreviewKey: string | null;
     mobileThumbnailKey: string | null;
     category: { id: string; name: string; slug: string };
+    categories?: { category: { id: string; name: string; slug: string } }[];
     tags: { tag: { id: string; name: string; slug: string } }[];
     files: {
       id: string;
@@ -162,6 +183,15 @@ function mapWallpaperSummary(
   },
   storage: ReturnType<typeof getStorageDriver>
 ): PublicWallpaperSummary {
+  const seenCategoryIds = new Set<string>([wp.category.id]);
+  const allCategories = [wp.category];
+  for (const link of wp.categories ?? []) {
+    if (!seenCategoryIds.has(link.category.id)) {
+      seenCategoryIds.add(link.category.id);
+      allCategories.push(link.category);
+    }
+  }
+
   return {
     id: wp.id,
     title: wp.title,
@@ -181,6 +211,7 @@ function mapWallpaperSummary(
       ? storage.getPublicUrl(wp.mobileThumbnailKey)
       : null,
     category: wp.category,
+    categories: allCategories,
     tags: wp.tags.map((wt) => wt.tag),
     variants: wp.files,
     createdAt: wp.createdAt,
@@ -196,6 +227,12 @@ export async function getPublicWallpaperBySlug(
     where: { slug, published: true },
     include: {
       category: { select: { id: true, name: true, slug: true } },
+      categories: {
+        include: {
+          category: { select: { id: true, name: true, slug: true } },
+        },
+        orderBy: { category: { sortOrder: "asc" } },
+      },
       tags: {
         include: {
           tag: { select: { id: true, name: true, slug: true } },
@@ -221,12 +258,28 @@ export async function getPublicWallpaperBySlug(
 }
 
 export async function getPublicCategories() {
-  return prisma.category.findMany({
+  const rows = await prisma.category.findMany({
     orderBy: [{ sortOrder: "asc" }, { name: "asc" }],
     include: {
-      _count: {
-        select: { wallpapers: { where: { published: true } } },
+      wallpapers: {
+        where: { published: true },
+        select: { id: true },
+      },
+      wallpaperCategories: {
+        where: { wallpaper: { published: true } },
+        select: { wallpaperId: true },
       },
     },
+  });
+
+  return rows.map(({ wallpapers, wallpaperCategories, ...cat }) => {
+    const distinctIds = new Set<string>([
+      ...wallpapers.map((w) => w.id),
+      ...wallpaperCategories.map((wc) => wc.wallpaperId),
+    ]);
+    return {
+      ...cat,
+      _count: { wallpapers: distinctIds.size },
+    };
   });
 }

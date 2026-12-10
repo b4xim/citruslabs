@@ -1,4 +1,13 @@
+import type { Metadata } from "next";
 import { LegalPageShell } from "@/components/LegalPageShell";
+import { buildPageMetadata } from "@/lib/seo";
+
+export const metadata: Metadata = buildPageMetadata({
+  title: "Privacy Policy",
+  description:
+    "How CitrusLabs collects, processes, and protects account, authentication, and payment verification information.",
+  path: "/privacy",
+});
 
 export default function PrivacyPage() {
   return (

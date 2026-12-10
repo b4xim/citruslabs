@@ -1,8 +1,10 @@
+import type { Metadata } from "next";
 import Link from "next/link";
 import { notFound } from "next/navigation";
 import { ArrowLeft, Lock, Monitor, Palette, Sparkles, Unlock } from "lucide-react";
 import { FavouriteButton } from "@/components/FavouriteButton";
 import { Footer } from "@/components/Footer";
+import { JsonLd } from "@/components/JsonLd";
 import { Navbar } from "@/components/Navbar";
 import { PillButton } from "@/components/PillButton";
 import { VaultVariantActions } from "@/components/VaultVariantActions";
@@ -12,8 +14,60 @@ import { getCurrentUser } from "@/lib/auth/session";
 import { getPublicWallpaperBySlug } from "@/lib/catalog";
 import { COLOR_FAMILY_META, DEVICE_LABELS } from "@/lib/constants";
 import { prisma } from "@/lib/db";
+import { SITE_NAME, buildPageMetadata, toAbsoluteUrl } from "@/lib/seo";
 
 export const dynamic = "force-dynamic";
+
+export async function generateMetadata({
+  params,
+}: {
+  params: Promise<{ slug: string }>;
+}): Promise<Metadata> {
+  const { slug } = await params;
+  const wallpaper = await getPublicWallpaperBySlug(slug);
+
+  if (!wallpaper) {
+    return buildPageMetadata({
+      title: "Wallpaper Not Found",
+      description: "The requested wallpaper could not be found on CitrusLabs.",
+      path: `/gallery/${slug}`,
+      robotsMode: "noindex-nofollow",
+    });
+  }
+
+  const tierText =
+    wallpaper.tierRequired === "FREE"
+      ? "Free Sample"
+      : wallpaper.tierRequired === "STARTER"
+        ? "Starter Tier"
+        : "Pro Vault";
+  const colorLabel = COLOR_FAMILY_META[wallpaper.colorFamily].label;
+  const fallbackDesc = `${wallpaper.title} — ${wallpaper.category.name} impasto oil-painting wallpaper (${colorLabel}, ${tierText}) crafted for 4K Desktop, Ultrawide, iPad, and Phone Lock Screen.`;
+  const ogImage =
+    wallpaper.previewUrl ??
+    wallpaper.mobilePreviewUrl ??
+    wallpaper.thumbnailUrl ??
+    undefined;
+
+  return buildPageMetadata({
+    title: `${wallpaper.title} — ${wallpaper.category.name} Wallpaper`,
+    description: wallpaper.description?.trim()
+      ? `${wallpaper.description.trim()} Available in 4K desktop, ultrawide, iPad, and phone editions.`
+      : fallbackDesc,
+    path: `/gallery/${wallpaper.slug}`,
+    image: ogImage,
+    imageAlt: `${wallpaper.title} — CitrusLabs impasto oil-painting wallpaper`,
+    type: "article",
+    keywords: [
+      wallpaper.title,
+      ...wallpaper.categories.map((c) => c.name),
+      colorLabel,
+      "impasto oil painting wallpaper",
+      "4K wallpaper",
+      ...wallpaper.tags.map((t) => t.name),
+    ],
+  });
+}
 
 function formatBytes(bytes: number): string {
   return `${(bytes / (1024 * 1024)).toFixed(1)} MB`;
@@ -57,9 +111,67 @@ export default async function WallpaperDetailPage({
   }
 
   const colorMeta = COLOR_FAMILY_META[wallpaper.colorFamily];
+  const artworkImageUrl =
+    wallpaper.previewUrl ?? wallpaper.mobilePreviewUrl ?? wallpaper.thumbnailUrl;
+
+  const wallpaperJsonLd = [
+    {
+      "@context": "https://schema.org",
+      "@type": "VisualArtwork",
+      name: wallpaper.title,
+      description:
+        wallpaper.description ??
+        `${wallpaper.title} — ${wallpaper.category.name} impasto oil-painting wallpaper.`,
+      artMedium: "Digital Impasto Oil Painting",
+      artworkSurface: "Digital 4K & Mobile Canvas",
+      url: toAbsoluteUrl(`/gallery/${wallpaper.slug}`),
+      ...(artworkImageUrl ? { image: toAbsoluteUrl(artworkImageUrl) } : {}),
+      creator: {
+        "@type": "Organization",
+        name: SITE_NAME,
+      },
+      license: toAbsoluteUrl("/licence"),
+      keywords: [
+        ...wallpaper.categories.map((c) => c.name),
+        colorMeta.label,
+        ...wallpaper.tags.map((t) => t.name),
+      ].join(", "),
+    },
+    {
+      "@context": "https://schema.org",
+      "@type": "BreadcrumbList",
+      itemListElement: [
+        {
+          "@type": "ListItem",
+          position: 1,
+          name: "Home",
+          item: toAbsoluteUrl("/"),
+        },
+        {
+          "@type": "ListItem",
+          position: 2,
+          name: "Gallery",
+          item: toAbsoluteUrl("/gallery"),
+        },
+        {
+          "@type": "ListItem",
+          position: 3,
+          name: wallpaper.category.name,
+          item: toAbsoluteUrl(`/gallery/category/${wallpaper.category.slug}`),
+        },
+        {
+          "@type": "ListItem",
+          position: 4,
+          name: wallpaper.title,
+          item: toAbsoluteUrl(`/gallery/${wallpaper.slug}`),
+        },
+      ],
+    },
+  ];
 
   return (
     <main className="min-h-screen bg-[#0B0B0B] text-white">
+      <JsonLd data={wallpaperJsonLd} />
       <Navbar />
 
       <section className="mx-auto max-w-6xl px-6 pt-4 lg:max-w-[1800px] lg:px-12 xl:px-16">
@@ -100,13 +212,18 @@ export default async function WallpaperDetailPage({
           {/* Artwork Specs & Download / Upgrade Panel */}
           <div className="space-y-6 lg:col-span-5">
             <div className="rounded-[26px] border border-white/[0.08] bg-[#141414] p-6 sm:p-7">
-              <div className="flex items-center justify-between gap-3">
-                <Link
-                  href={`/gallery/category/${wallpaper.category.slug}`}
-                  className="text-xs font-medium text-[#FF5A1F] hover:underline"
-                >
-                  {wallpaper.category.name}
-                </Link>
+              <div className="flex flex-wrap items-center justify-between gap-3">
+                <div className="flex flex-wrap items-center gap-2">
+                  {wallpaper.categories.map((cat) => (
+                    <Link
+                      key={cat.id}
+                      href={`/gallery/category/${cat.slug}`}
+                      className="text-xs font-medium text-[#FF5A1F] hover:underline"
+                    >
+                      {cat.name}
+                    </Link>
+                  ))}
+                </div>
                 <span className="inline-flex items-center gap-1.5 rounded-full border border-white/10 bg-[#0B0B0B] px-3 py-1 text-[11px] font-medium text-neutral-300">
                   {isEntitled ? (
                     <Unlock className="h-3 w-3 text-emerald-400" />

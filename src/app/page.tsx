@@ -1,7 +1,9 @@
+import type { Metadata } from "next";
 import { headers } from "next/headers";
 import Link from "next/link";
 import { Lock, Smartphone } from "lucide-react";
 import { Footer } from "@/components/Footer";
+import { JsonLd } from "@/components/JsonLd";
 import { Navbar } from "@/components/Navbar";
 import { PillButton } from "@/components/PillButton";
 import { PricingSection } from "@/components/PricingSection";
@@ -9,6 +11,16 @@ import { SamplePackForm } from "@/components/SamplePackForm";
 import { getCurrentUser } from "@/lib/auth/session";
 import { getPublicCategories, getPublicWallpapers } from "@/lib/catalog";
 import { detectRegionPaymentHint, getActiveTierPricesTable } from "@/lib/payments";
+import {
+  DEFAULT_OG_IMAGE,
+  DEFAULT_SEO_DESCRIPTION,
+  DEFAULT_SEO_TITLE,
+  SITE_KEYWORDS,
+  SITE_NAME,
+  buildPageMetadata,
+  getSiteUrl,
+  toAbsoluteUrl,
+} from "@/lib/seo";
 
 import {
   DEFAULT_HERO_IMAGE_URL,
@@ -21,6 +33,20 @@ import {
 } from "@/lib/settings";
 
 export const dynamic = "force-dynamic";
+
+export async function generateMetadata(): Promise<Metadata> {
+  const homepage = await getHomepageMediaSettings();
+  return buildPageMetadata({
+    title: DEFAULT_SEO_TITLE,
+    description: DEFAULT_SEO_DESCRIPTION,
+    path: "/",
+    image: homepage.heroImageUrl || DEFAULT_OG_IMAGE,
+    imageAlt:
+      "CitrusLabs impasto oil-painting wallpapers for 4K desktop, ultrawide, iPad, and phone",
+    keywords: SITE_KEYWORDS,
+    absoluteTitle: true,
+  });
+}
 
 function formatTierLabel(tier: string): string {
   return tier === "FREE" ? "Free" : tier === "STARTER" ? "Starter" : "Pro";
@@ -233,8 +259,74 @@ export default async function HomePage() {
     maxPerSection: 6,
   });
 
+  const siteUrl = getSiteUrl();
+  const homepageJsonLd = [
+    {
+      "@context": "https://schema.org",
+      "@type": "Organization",
+      name: SITE_NAME,
+      url: siteUrl,
+      logo: toAbsoluteUrl("/brand/logo-mark.png"),
+      description: DEFAULT_SEO_DESCRIPTION,
+    },
+    {
+      "@context": "https://schema.org",
+      "@type": "WebSite",
+      name: SITE_NAME,
+      url: siteUrl,
+      potentialAction: {
+        "@type": "SearchAction",
+        target: `${siteUrl}/gallery?q={search_term_string}`,
+        "query-input": "required name=search_term_string",
+      },
+    },
+    {
+      "@context": "https://schema.org",
+      "@type": "Product",
+      name: "CitrusLabs Oil-Painting Wallpaper Vault",
+      description:
+        "One-time membership granting full-resolution impasto oil-painting wallpaper downloads for 4K Desktop, Ultrawide, iPad, Phone 4K, and Lock Screen.",
+      image: toAbsoluteUrl(heroImageUrl),
+      brand: {
+        "@type": "Brand",
+        name: SITE_NAME,
+      },
+      offers: [
+        {
+          "@type": "Offer",
+          name: "Starter Pack",
+          priceCurrency: "USD",
+          price: (prices.STARTER.USD / 100).toFixed(2),
+          availability: "https://schema.org/InStock",
+          url: toAbsoluteUrl("/checkout?tier=STARTER"),
+        },
+        {
+          "@type": "Offer",
+          name: "Pro Vault",
+          priceCurrency: "USD",
+          price: (prices.PRO.USD / 100).toFixed(2),
+          availability: "https://schema.org/InStock",
+          url: toAbsoluteUrl("/checkout?tier=PRO"),
+        },
+      ],
+    },
+    {
+      "@context": "https://schema.org",
+      "@type": "FAQPage",
+      mainEntity: FAQS.map((item) => ({
+        "@type": "Question",
+        name: item.q,
+        acceptedAnswer: {
+          "@type": "Answer",
+          text: item.a,
+        },
+      })),
+    },
+  ];
+
   return (
     <main className="min-h-screen bg-[#0B0B0B] text-white">
+      <JsonLd data={homepageJsonLd} />
       {/* HERO FRAME — Styled after the rounded burnt-orange/charcoal hero in reference */}
       <section className="mx-auto max-w-6xl px-4 pt-4 sm:px-6 sm:pt-6 lg:max-w-[1800px] lg:px-12 xl:px-16">
         <div className="relative overflow-hidden rounded-[28px] border border-white/10 bg-[#141414]">

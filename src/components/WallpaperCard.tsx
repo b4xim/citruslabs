@@ -106,8 +106,10 @@ export function WallpaperCard({
 
         <div className="absolute bottom-3.5 left-3.5 right-3.5 flex items-end justify-between gap-2">
           <div>
-            <p className="text-[11px] font-medium text-[#FF7038]">
-              {wallpaper.category.name}
+            <p className="line-clamp-1 text-[11px] font-medium text-[#FF7038]">
+              {wallpaper.categories && wallpaper.categories.length > 1
+                ? wallpaper.categories.map((c) => c.name).join(" · ")
+                : wallpaper.category.name}
             </p>
             <h3 className="mt-0.5 line-clamp-1 text-base font-semibold tracking-tight text-white">
               {wallpaper.title}

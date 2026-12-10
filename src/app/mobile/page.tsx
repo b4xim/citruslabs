@@ -1,14 +1,41 @@
+import type { Metadata } from "next";
 import { Suspense } from "react";
 import { ColorFamily, Orientation, WallpaperTier } from "@prisma/client";
 import { Smartphone } from "lucide-react";
 import { Footer } from "@/components/Footer";
 import { GalleryFilters } from "@/components/GalleryFilters";
+import { JsonLd } from "@/components/JsonLd";
 import { Navbar } from "@/components/Navbar";
 import { PillButton } from "@/components/PillButton";
 import { WallpaperCard } from "@/components/WallpaperCard";
 import { getPublicCategories, getPublicWallpapers } from "@/lib/catalog";
+import { buildPageMetadata, toAbsoluteUrl } from "@/lib/seo";
 
 export const dynamic = "force-dynamic";
+
+export async function generateMetadata({
+  searchParams,
+}: MobilePageProps): Promise<Metadata> {
+  const sp = await searchParams;
+  const hasFacetOrSearch = Boolean(
+    sp.category || sp.color || sp.tier || sp.orientation || sp.q || sp.sort
+  );
+
+  return buildPageMetadata({
+    title: "Mobile & 4K Lock Screen Wallpapers",
+    description:
+      "Vertical 9:16 impasto oil-painting wallpapers sized specifically for iPhone Lock Screen (1290×2796) and Phone 4K (2160×3840) displays.",
+    path: "/mobile",
+    keywords: [
+      "mobile oil painting wallpapers",
+      "iPhone lock screen wallpaper 4K",
+      "vertical 9:16 art wallpaper",
+      "Android 4K wallpapers",
+      "CitrusLabs mobile",
+    ],
+    robotsMode: hasFacetOrSearch ? "noindex-follow" : "index",
+  });
+}
 
 interface MobilePageProps {
   searchParams: Promise<{
@@ -63,8 +90,38 @@ export default async function MobileWallpapersPage({
     dbUnavailable = true;
   }
 
+  const mobileJsonLd = [
+    {
+      "@context": "https://schema.org",
+      "@type": "CollectionPage",
+      name: "CitrusLabs Mobile & 4K Lock Screen Wallpapers",
+      description:
+        "Dedicated vertical 9:16 impasto oil-painting wallpapers for Phone 4K and Lock Screen displays.",
+      url: toAbsoluteUrl("/mobile"),
+    },
+    {
+      "@context": "https://schema.org",
+      "@type": "BreadcrumbList",
+      itemListElement: [
+        {
+          "@type": "ListItem",
+          position: 1,
+          name: "Home",
+          item: toAbsoluteUrl("/"),
+        },
+        {
+          "@type": "ListItem",
+          position: 2,
+          name: "Mobile Wallpapers",
+          item: toAbsoluteUrl("/mobile"),
+        },
+      ],
+    },
+  ];
+
   return (
     <main className="min-h-screen bg-[#0B0B0B] text-white">
+      <JsonLd data={mobileJsonLd} />
       <Navbar />
 
       <section className="mx-auto max-w-6xl px-6 pb-8 pt-6 lg:max-w-[1800px] lg:px-12 xl:px-16">

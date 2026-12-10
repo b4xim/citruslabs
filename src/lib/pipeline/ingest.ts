@@ -28,6 +28,7 @@ export interface IngestWallpaperInput {
   slug?: string;
   wallpaperId?: string;
   categoryName: string;
+  additionalCategories?: string[];
   tags: string[];
   tierRequired: WallpaperTier;
   description?: string | null;
@@ -53,6 +54,67 @@ export interface IngestWallpaperResult {
   variantCount: number;
 }
 
+async function resolveAndUpsertCategories(
+  prisma: PrismaClient,
+  primaryName: string,
+  additionalNames: string[] = []
+): Promise<{ primaryCategory: { id: string }; allCategoryIds: string[] }> {
+  const primarySlug = slugify(primaryName);
+  if (!primarySlug) {
+    throw new Error("Category name is required.");
+  }
+
+  const primaryCategory = await prisma.category.upsert({
+    where: { slug: primarySlug },
+    update: { name: primaryName.trim() },
+    create: { name: primaryName.trim(), slug: primarySlug },
+  });
+
+  const allCategoryIds: string[] = [primaryCategory.id];
+  const seenSlugs = new Set<string>([primarySlug]);
+
+  for (const extraName of additionalNames) {
+    const trimmed = extraName.trim();
+    const extraSlug = slugify(trimmed);
+    if (!trimmed || !extraSlug || seenSlugs.has(extraSlug)) continue;
+    seenSlugs.add(extraSlug);
+
+    const extraCategory = await prisma.category.upsert({
+      where: { slug: extraSlug },
+      update: { name: trimmed },
+      create: { name: trimmed, slug: extraSlug },
+    });
+    allCategoryIds.push(extraCategory.id);
+  }
+
+  return { primaryCategory, allCategoryIds };
+}
+
+async function syncWallpaperCategories(
+  tx: {
+    wallpaperCategory?: {
+      deleteMany?: (args: { where: { wallpaperId: string } }) => Promise<unknown>;
+      createMany?: (args: {
+        data: Array<{ wallpaperId: string; categoryId: string }>;
+        skipDuplicates?: boolean;
+      }) => Promise<unknown>;
+    };
+  },
+  wallpaperId: string,
+  allCategoryIds: string[]
+) {
+  if (!tx.wallpaperCategory?.deleteMany || !tx.wallpaperCategory?.createMany) {
+    return;
+  }
+  await tx.wallpaperCategory.deleteMany({ where: { wallpaperId } });
+  if (allCategoryIds.length > 0) {
+    await tx.wallpaperCategory.createMany({
+      data: allCategoryIds.map((categoryId) => ({ wallpaperId, categoryId })),
+      skipDuplicates: true,
+    });
+  }
+}
+
 export async function ingestWallpaperAsset(
   input: IngestWallpaperInput
 ): Promise<IngestWallpaperResult> {
@@ -62,6 +124,7 @@ export async function ingestWallpaperAsset(
     sourceBuffer,
     title,
     categoryName,
+    additionalCategories = [],
     tags,
     tierRequired,
     description,
@@ -118,13 +181,11 @@ export async function ingestWallpaperAsset(
     }
   }
 
-  const category = dryRun
+  const resolvedCategories = dryRun
     ? null
-    : await prisma.category.upsert({
-        where: { slug: catSlug },
-        update: { name: categoryName.trim() },
-        create: { name: categoryName.trim(), slug: catSlug },
-      });
+    : await resolveAndUpsertCategories(prisma, categoryName, additionalCategories);
+  const category = resolvedCategories?.primaryCategory ?? null;
+  const allCategoryIds = resolvedCategories?.allCategoryIds ?? [];
 
   const cleanTags = Array.from(
     new Set(tags.map((t) => t.trim()).filter(Boolean))
@@ -167,6 +228,7 @@ export async function ingestWallpaperAsset(
             mobileOnly,
           },
         });
+        await syncWallpaperCategories(tx, existing.id, allCategoryIds);
         await tx.wallpaperTag.deleteMany({
           where: { wallpaperId: existing.id },
         });
@@ -325,6 +387,7 @@ export async function ingestWallpaperAsset(
           create: dataPayload,
         });
 
+    await syncWallpaperCategories(tx, wp.id, allCategoryIds);
     await tx.wallpaperTag.deleteMany({ where: { wallpaperId: wp.id } });
     if (tagIds.length > 0) {
       await tx.wallpaperTag.createMany({
@@ -442,6 +505,7 @@ export async function updateWallpaperMetadata(params: {
   title: string;
   slug?: string;
   categoryName: string;
+  additionalCategories?: string[];
   tags: string[];
   tierRequired: WallpaperTier;
   description?: string | null;
@@ -454,6 +518,7 @@ export async function updateWallpaperMetadata(params: {
     wallpaperId,
     title,
     categoryName,
+    additionalCategories = [],
     tags,
     tierRequired,
     description,
@@ -483,16 +548,8 @@ export async function updateWallpaperMetadata(params: {
     }
   }
 
-  const catSlug = slugify(categoryName);
-  if (!catSlug) {
-    throw new Error("Category name is required.");
-  }
-
-  const category = await prisma.category.upsert({
-    where: { slug: catSlug },
-    update: { name: categoryName.trim() },
-    create: { name: categoryName.trim(), slug: catSlug },
-  });
+  const { primaryCategory: category, allCategoryIds } =
+    await resolveAndUpsertCategories(prisma, categoryName, additionalCategories);
 
   const cleanTags = Array.from(
     new Set(tags.map((t) => t.trim()).filter(Boolean))
@@ -532,6 +589,7 @@ export async function updateWallpaperMetadata(params: {
       },
     });
 
+    await syncWallpaperCategories(tx, wallpaperId, allCategoryIds);
     await tx.wallpaperTag.deleteMany({ where: { wallpaperId } });
     if (tagIds.length > 0) {
       await tx.wallpaperTag.createMany({

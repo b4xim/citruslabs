@@ -64,6 +64,7 @@ export interface ParsedWallpaperForm {
   slug: string;
   description: string;
   categoryName: string;
+  additionalCategories: string[];
   tags: string[];
   tierRequired: WallpaperTier;
   orientation?: Orientation;
@@ -90,6 +91,62 @@ async function readOptionalFileBuffer(
     }
   }
   return null;
+}
+
+function parseAdditionalCategoriesInput(
+  formData: FormData,
+  primaryCategoryName: string
+): string[] {
+  const rawEntries = [
+    ...formData.getAll("additionalCategories"),
+    ...formData.getAll("additionalCategory"),
+  ];
+  const candidates: string[] = [];
+
+  for (const entry of rawEntries) {
+    if (typeof entry !== "string") continue;
+    const trimmed = entry.trim();
+    if (!trimmed) continue;
+
+    if (trimmed.startsWith("[")) {
+      try {
+        const parsed = JSON.parse(trimmed);
+        if (Array.isArray(parsed)) {
+          for (const item of parsed) {
+            if (typeof item === "string" && item.trim()) {
+              candidates.push(item.trim());
+            }
+          }
+          continue;
+        }
+      } catch {
+        // Fall through to delimiter split if malformed JSON
+      }
+    }
+
+    for (const part of trimmed.split(/[;|,]/)) {
+      const cleaned = part.trim();
+      if (cleaned) candidates.push(cleaned);
+    }
+  }
+
+  const normalizeKey = (val: string) =>
+    val.toLowerCase().replace(/[^a-z0-9]+/g, "-").replace(/^-+|-+$/g, "");
+  const primaryKey = normalizeKey(primaryCategoryName);
+  const seen = new Set<string>(primaryKey ? [primaryKey] : []);
+  const result: string[] = [];
+
+  for (const name of candidates) {
+    if (name.length > 80) {
+      throw new Error("Additional category name must be 80 characters or less.");
+    }
+    const key = normalizeKey(name);
+    if (!key || seen.has(key)) continue;
+    seen.add(key);
+    result.push(name);
+  }
+
+  return result;
 }
 
 export async function parseWallpaperMultipart(
@@ -119,6 +176,11 @@ export async function parseWallpaperMultipart(
     );
   }
 
+  const additionalCategories = parseAdditionalCategoriesInput(
+    formData,
+    parsed.data.categoryName
+  );
+
   const [fileBuffer, mobileFileBuffer] = await Promise.all([
     readOptionalFileBuffer(formData, "file", "Uploaded image"),
     readOptionalFileBuffer(formData, "mobileFile", "Uploaded mobile image"),
@@ -129,6 +191,7 @@ export async function parseWallpaperMultipart(
     slug: parsed.data.slug,
     description: parsed.data.description,
     categoryName: parsed.data.categoryName,
+    additionalCategories,
     tags: parseTagsInput(parsed.data.tags),
     tierRequired: parsed.data.tierRequired,
     orientation:

@@ -201,6 +201,7 @@ export function resolveHomepageCategorySections<
     mobileOnly: boolean;
     mobilePreviewUrl?: string | null;
     category: { slug: string };
+    categories?: { slug: string }[];
   },
 >(params: {
   categories: CategorySectionCategoryMeta[];
@@ -215,9 +216,15 @@ export function resolveHomepageCategorySections<
 
   const bySlug = new Map<string, T[]>();
   for (const wp of params.wallpapers) {
-    const list = bySlug.get(wp.category.slug) ?? [];
-    list.push(wp);
-    bySlug.set(wp.category.slug, list);
+    const slugs = new Set<string>([
+      wp.category.slug,
+      ...(wp.categories?.map((c) => c.slug) ?? []),
+    ]);
+    for (const slug of slugs) {
+      const list = bySlug.get(slug) ?? [];
+      list.push(wp);
+      bySlug.set(slug, list);
+    }
   }
 
   const catBySlug = new Map(params.categories.map((c) => [c.slug, c]));

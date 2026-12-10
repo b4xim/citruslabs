@@ -1,10 +1,19 @@
+import type { Metadata } from "next";
 import { redirect } from "next/navigation";
 import { Footer } from "@/components/Footer";
 import { LoginForm } from "@/components/LoginForm";
 import { Navbar } from "@/components/Navbar";
 import { getCurrentUser, sanitizeNextRedirect } from "@/lib/auth/session";
+import { buildPageMetadata } from "@/lib/seo";
 
 export const dynamic = "force-dynamic";
+
+export const metadata: Metadata = buildPageMetadata({
+  title: "Sign In or Register",
+  description: "Sign in or create a free CitrusLabs account.",
+  path: "/login",
+  robotsMode: "noindex-nofollow",
+});
 
 const ERROR_MESSAGES: Record<string, string> = {
   google_not_configured:

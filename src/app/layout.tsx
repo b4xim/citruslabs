@@ -9,6 +9,15 @@ import { MaintenanceScreen } from "@/components/MaintenanceScreen";
 import { PromoOfferBanner } from "@/components/PromoOfferBanner";
 import { PwaServiceWorkerRegister } from "@/components/PwaServiceWorkerRegister";
 import { getAdminUiBasePath, isRequestOnAdminHost } from "@/lib/admin/gate";
+import {
+  DEFAULT_OG_IMAGE,
+  DEFAULT_SEO_DESCRIPTION,
+  DEFAULT_SEO_TITLE,
+  SITE_KEYWORDS,
+  SITE_NAME,
+  getSiteUrl,
+  toAbsoluteUrl,
+} from "@/lib/seo";
 import { getOfferSettings, getSiteMaintenanceState } from "@/lib/settings";
 import "./globals.css";
 
@@ -69,10 +78,53 @@ export async function generateMetadata(): Promise<Metadata> {
     };
   }
 
+  const siteUrl = getSiteUrl();
+  const defaultOgImageUrl = toAbsoluteUrl(DEFAULT_OG_IMAGE);
+
   return {
-    title: "CitrusLabs — Oil-Painting Wallpapers for Every Screen",
-    description:
-      "Members-only high-resolution wallpaper archive in an impasto oil-painting style. Crafted for 4K desktop, ultrawide, iPad, and phone.",
+    metadataBase: new URL(siteUrl),
+    title: {
+      default: DEFAULT_SEO_TITLE,
+      template: `%s — ${SITE_NAME}`,
+    },
+    description: DEFAULT_SEO_DESCRIPTION,
+    keywords: SITE_KEYWORDS,
+    applicationName: SITE_NAME,
+    authors: [{ name: SITE_NAME, url: siteUrl }],
+    creator: SITE_NAME,
+    publisher: SITE_NAME,
+    category: "Digital Art",
+    robots: {
+      index: true,
+      follow: true,
+      googleBot: {
+        index: true,
+        follow: true,
+        "max-image-preview": "large",
+        "max-snippet": -1,
+        "max-video-preview": -1,
+      },
+    },
+    openGraph: {
+      type: "website",
+      siteName: SITE_NAME,
+      locale: "en_US",
+      url: siteUrl,
+      title: DEFAULT_SEO_TITLE,
+      description: DEFAULT_SEO_DESCRIPTION,
+      images: [
+        {
+          url: defaultOgImageUrl,
+          alt: "CitrusLabs impasto oil-painting wallpaper collection",
+        },
+      ],
+    },
+    twitter: {
+      card: "summary_large_image",
+      title: DEFAULT_SEO_TITLE,
+      description: DEFAULT_SEO_DESCRIPTION,
+      images: [defaultOgImageUrl],
+    },
     manifest: "/manifest.webmanifest",
     appleWebApp: {
       capable: true,

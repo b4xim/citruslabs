@@ -1,10 +1,19 @@
+import type { Metadata } from "next";
 import { Footer } from "@/components/Footer";
 import { Navbar } from "@/components/Navbar";
 import { OrderStatusPoller } from "@/components/OrderStatusPoller";
 import { prisma } from "@/lib/db";
 import { fromPrismaProvider } from "@/lib/payments";
+import { buildPageMetadata } from "@/lib/seo";
 
 export const dynamic = "force-dynamic";
+
+export const metadata: Metadata = buildPageMetadata({
+  title: "Order Status",
+  description: "CitrusLabs payment confirmation and membership activation.",
+  path: "/checkout/success",
+  robotsMode: "noindex-nofollow",
+});
 
 interface SuccessPageProps {
   searchParams: Promise<{ orderId?: string }>;

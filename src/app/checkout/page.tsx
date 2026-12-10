@@ -1,3 +1,4 @@
+import type { Metadata } from "next";
 import { headers } from "next/headers";
 import { MembershipTier } from "@prisma/client";
 import { CheckoutClient } from "@/components/CheckoutClient";
@@ -5,9 +6,17 @@ import { Footer } from "@/components/Footer";
 import { Navbar } from "@/components/Navbar";
 import { getCurrentUser } from "@/lib/auth/session";
 import { detectRegionPaymentHint, getActiveTierPricesTable } from "@/lib/payments";
+import { buildPageMetadata } from "@/lib/seo";
 import { getOfferSettings } from "@/lib/settings";
 
 export const dynamic = "force-dynamic";
+
+export const metadata: Metadata = buildPageMetadata({
+  title: "Membership Checkout — Starter & Pro Vault",
+  description:
+    "Unlock Starter or Pro Vault one-time membership to download full-resolution impasto oil-painting wallpapers for 4K desktop, ultrawide, iPad, and phone.",
+  path: "/checkout",
+});
 
 interface CheckoutPageProps {
   searchParams: Promise<{

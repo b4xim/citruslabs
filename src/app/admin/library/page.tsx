@@ -51,6 +51,7 @@ export default async function AdminLibraryPage({
           thumbnail_key: string | null;
           mobile_thumbnail_key: string | null;
           category_name: string;
+          additional_category_names: string[];
           tag_names: string[];
           storage_bytes: bigint;
           download_count: number;
@@ -69,6 +70,7 @@ export default async function AdminLibraryPage({
           w."thumbnail_key",
           w."mobile_thumbnail_key",
           c."name" AS category_name,
+          COALESCE(c_agg."additional_category_names", ARRAY[]::text[]) AS additional_category_names,
           COALESCE(
             ARRAY_AGG(t."name" ORDER BY t."name") FILTER (WHERE t."name" IS NOT NULL),
             ARRAY[]::text[]
@@ -77,6 +79,15 @@ export default async function AdminLibraryPage({
           COALESCE(d_agg."download_count", 0)::int AS download_count
         FROM "wallpapers" w
         JOIN "categories" c ON c."id" = w."category_id"
+        LEFT JOIN (
+          SELECT wc."wallpaper_id",
+            ARRAY_AGG(ec."name" ORDER BY ec."sort_order", ec."name") AS additional_category_names
+          FROM "wallpaper_categories" wc
+          JOIN "categories" ec ON ec."id" = wc."category_id"
+          JOIN "wallpapers" w2 ON w2."id" = wc."wallpaper_id"
+          WHERE wc."category_id" <> w2."category_id"
+          GROUP BY wc."wallpaper_id"
+        ) c_agg ON c_agg."wallpaper_id" = w."id"
         LEFT JOIN "wallpaper_tags" wt ON wt."wallpaper_id" = w."id"
         LEFT JOIN "tags" t ON t."id" = wt."tag_id"
         LEFT JOIN (
@@ -93,7 +104,7 @@ export default async function AdminLibraryPage({
         WHERE (${q} = '' OR w."title" ILIKE '%' || ${q} || '%' OR w."slug" ILIKE '%' || ${q} || '%')
           AND (${tierFilter} = '' OR w."tier_required"::text = ${tierFilter})
           AND (${mobileFilter} = false OR w."mobile_only" = true)
-        GROUP BY w."id", c."name", f_agg."storage_bytes", d_agg."download_count"
+        GROUP BY w."id", c."name", c_agg."additional_category_names", f_agg."storage_bytes", d_agg."download_count"
         ORDER BY w."created_at" DESC
         LIMIT ${PAGE_SIZE} OFFSET ${(page - 1) * PAGE_SIZE}
       `,
@@ -260,7 +271,9 @@ export default async function AdminLibraryPage({
                       /{r.slug}
                     </p>
                     <div className="mt-1.5 flex flex-wrap items-center gap-x-3 gap-y-1 text-[11px] text-neutral-400">
-                      <span>{r.category_name}</span>
+                      <span>
+                        {[r.category_name, ...(r.additional_category_names ?? [])].join(", ")}
+                      </span>
                       <span className="text-neutral-200">{r.tier_required}</span>
                       <span>{r.download_count} dl</span>
                       <span>{formatBytes(Number(r.storage_bytes))}</span>
@@ -287,6 +300,7 @@ export default async function AdminLibraryPage({
                         slug: r.slug,
                         description: r.description ?? "",
                         categoryName: r.category_name,
+                        additionalCategories: r.additional_category_names ?? [],
                         tags: r.tag_names ?? [],
                         tierRequired: r.tier_required,
                         orientation: r.orientation,
@@ -367,7 +381,12 @@ export default async function AdminLibraryPage({
                       </div>
                     </td>
                     <td className="py-2.5 pr-4 text-neutral-400">
-                      {r.category_name}
+                      <span>{r.category_name}</span>
+                      {(r.additional_category_names?.length ?? 0) > 0 && (
+                        <p className="mt-0.5 text-[11px] text-neutral-500">
+                          +{r.additional_category_names.join(", ")}
+                        </p>
+                      )}
                     </td>
                     <td className="py-2.5 pr-4">{r.tier_required}</td>
                     <td className="py-2.5 pr-4 text-right">{r.download_count}</td>
@@ -395,6 +414,7 @@ export default async function AdminLibraryPage({
                             slug: r.slug,
                             description: r.description ?? "",
                             categoryName: r.category_name,
+                            additionalCategories: r.additional_category_names ?? [],
                             tags: r.tag_names ?? [],
                             tierRequired: r.tier_required,
                             orientation: r.orientation,

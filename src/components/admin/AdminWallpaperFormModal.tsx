@@ -10,6 +10,7 @@ export interface EditableWallpaperRow {
   slug: string;
   description: string;
   categoryName: string;
+  additionalCategories?: string[];
   tags: string[];
   tierRequired: "FREE" | "STARTER" | "PRO";
   orientation: "LANDSCAPE" | "ULTRAWIDE" | "PORTRAIT" | "SQUARE";
@@ -57,6 +58,10 @@ export function AdminWallpaperFormButton({
     initial?.categoryName ?? categories[0] ?? ""
   );
   const [newCategoryName, setNewCategoryName] = useState("");
+  const [additionalCategories, setAdditionalCategories] = useState<string[]>(
+    initial?.additionalCategories ?? []
+  );
+  const [newAdditionalCategory, setNewAdditionalCategory] = useState("");
   const [tagsInput, setTagsInput] = useState(
     initial?.tags.join(", ") ?? ""
   );
@@ -104,6 +109,8 @@ export function AdminWallpaperFormButton({
     setUseNewCategory(!knownCategory);
     setSelectedCategory(initial?.categoryName ?? categories[0] ?? "");
     setNewCategoryName("");
+    setAdditionalCategories(initial?.additionalCategories ?? []);
+    setNewAdditionalCategory("");
     setTagsInput(initial?.tags.join(", ") ?? "");
     setTierRequired(initial?.tierRequired ?? "PRO");
     setOrientation(
@@ -162,6 +169,36 @@ export function AdminWallpaperFormButton({
     }
   }
 
+  function toggleAdditionalCategory(catName: string) {
+    const lower = catName.trim().toLowerCase();
+    if (!lower) return;
+    setAdditionalCategories((prev) => {
+      const exists = prev.some((c) => c.trim().toLowerCase() === lower);
+      return exists
+        ? prev.filter((c) => c.trim().toLowerCase() !== lower)
+        : [...prev, catName.trim()];
+    });
+  }
+
+  function handleAddCustomAdditionalCategory() {
+    const trimmed = newAdditionalCategory.trim();
+    if (!trimmed) return;
+    const primaryLower = (useNewCategory ? newCategoryName : selectedCategory)
+      .trim()
+      .toLowerCase();
+    if (trimmed.toLowerCase() === primaryLower) {
+      setNewAdditionalCategory("");
+      return;
+    }
+    setAdditionalCategories((prev) => {
+      if (prev.some((c) => c.trim().toLowerCase() === trimmed.toLowerCase())) {
+        return prev;
+      }
+      return [...prev, trimmed];
+    });
+    setNewAdditionalCategory("");
+  }
+
   function toggleSuggestedTag(tag: string) {
     const current = tagsInput
       .split(/[;|,]/)
@@ -193,11 +230,20 @@ export function AdminWallpaperFormButton({
 
     setLoading(true);
     try {
+      const primaryLower = resolvedCategory.toLowerCase();
+      const filteredAdditional = additionalCategories.filter(
+        (c) => c.trim() && c.trim().toLowerCase() !== primaryLower
+      );
+
       const formData = new FormData();
       formData.append("title", title.trim());
       if (slug.trim()) formData.append("slug", slug.trim());
       formData.append("description", description.trim());
       formData.append("categoryName", resolvedCategory);
+      formData.append(
+        "additionalCategories",
+        JSON.stringify(filteredAdditional)
+      );
       formData.append("tags", tagsInput);
       formData.append("tierRequired", tierRequired);
       formData.append("orientation", orientation);
@@ -436,12 +482,12 @@ export function AdminWallpaperFormButton({
                 />
               </div>
 
-              {/* Category & Tier */}
+              {/* Primary Category & Tier */}
               <div className="grid gap-4 sm:grid-cols-2">
                 <div>
                   <div className="flex items-center justify-between">
                     <label className="block text-xs font-medium text-neutral-300">
-                      Category *
+                      Primary Category *
                     </label>
                     {categories.length > 0 && (
                       <button
@@ -500,6 +546,78 @@ export function AdminWallpaperFormButton({
                     <option value="STARTER">STARTER (Starter + Pro)</option>
                     <option value="PRO">PRO (Pro Vault Only)</option>
                   </select>
+                </div>
+              </div>
+
+              {/* Additional Categories (multi-category support) */}
+              <div className="rounded-2xl border border-white/[0.08] bg-[#101010] p-4">
+                <div className="flex flex-wrap items-center justify-between gap-2">
+                  <label className="block text-xs font-medium text-neutral-300">
+                    Additional Categories (optional)
+                  </label>
+                  <span className="text-[11px] text-neutral-500">
+                    Assign artwork to multiple categories
+                  </span>
+                </div>
+
+                {(() => {
+                  const primaryLower = (
+                    useNewCategory ? newCategoryName : selectedCategory
+                  )
+                    .trim()
+                    .toLowerCase();
+                  const optionSet = Array.from(
+                    new Set([...categories, ...additionalCategories])
+                  ).filter((c) => c.trim().toLowerCase() !== primaryLower);
+
+                  return (
+                    optionSet.length > 0 && (
+                      <div className="mt-2.5 flex flex-wrap gap-1.5">
+                        {optionSet.map((cat) => {
+                          const selected = additionalCategories.some(
+                            (a) => a.trim().toLowerCase() === cat.toLowerCase()
+                          );
+                          return (
+                            <button
+                              key={cat}
+                              type="button"
+                              onClick={() => toggleAdditionalCategory(cat)}
+                              className={`rounded-full border px-2.5 py-1 text-[11px] transition-colors ${
+                                selected
+                                  ? "border-[#FF5416]/60 bg-[#FF5416]/15 text-[#FFB396]"
+                                  : "border-white/10 bg-[#0B0B0B] text-neutral-400 hover:border-white/25 hover:text-white"
+                              }`}
+                            >
+                              {selected ? `✓ ${cat}` : `+ ${cat}`}
+                            </button>
+                          );
+                        })}
+                      </div>
+                    )
+                  );
+                })()}
+
+                <div className="mt-3 flex gap-2">
+                  <input
+                    type="text"
+                    value={newAdditionalCategory}
+                    onChange={(e) => setNewAdditionalCategory(e.target.value)}
+                    onKeyDown={(e) => {
+                      if (e.key === "Enter") {
+                        e.preventDefault();
+                        handleAddCustomAdditionalCategory();
+                      }
+                    }}
+                    placeholder="Add additional category (type new or existing name)..."
+                    className="h-9 flex-1 rounded-xl border border-white/15 bg-[#0B0B0B] px-3 text-xs text-white placeholder:text-neutral-600 focus:border-[#FF5416] focus:outline-none"
+                  />
+                  <button
+                    type="button"
+                    onClick={handleAddCustomAdditionalCategory}
+                    className="h-9 shrink-0 rounded-xl border border-white/15 bg-[#1B1B1B] px-3.5 text-xs font-medium text-neutral-200 transition-colors hover:border-[#FF5416]/60 hover:text-white"
+                  >
+                    + Add Category
+                  </button>
                 </div>
               </div>
 

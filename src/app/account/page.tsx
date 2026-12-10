@@ -1,3 +1,4 @@
+import type { Metadata } from "next";
 import Link from "next/link";
 import { redirect } from "next/navigation";
 import { Download, Heart, Receipt, ShieldCheck } from "lucide-react";
@@ -10,9 +11,17 @@ import { DEVICE_LABELS } from "@/lib/constants";
 import { prisma } from "@/lib/db";
 import { formatCurrencyAmount } from "@/lib/email/templates";
 import { fromPrismaProvider } from "@/lib/payments";
+import { buildPageMetadata } from "@/lib/seo";
 import { getStorageDriver } from "@/lib/storage";
 
 export const dynamic = "force-dynamic";
+
+export const metadata: Metadata = buildPageMetadata({
+  title: "Account & Orders",
+  description: "Your CitrusLabs membership status, orders, favourites, and downloads.",
+  path: "/account",
+  robotsMode: "noindex-nofollow",
+});
 
 export default async function AccountPage() {
   const user = await getCurrentUser();

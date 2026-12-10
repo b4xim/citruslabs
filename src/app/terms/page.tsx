@@ -1,4 +1,13 @@
+import type { Metadata } from "next";
 import { LegalPageShell } from "@/components/LegalPageShell";
+import { buildPageMetadata } from "@/lib/seo";
+
+export const metadata: Metadata = buildPageMetadata({
+  title: "Terms of Service",
+  description:
+    "CitrusLabs Terms of Service covering membership tiers, payment processing via Razorpay and Dodo Payments, and digital artwork access.",
+  path: "/terms",
+});
 
 export default function TermsPage() {
   return (

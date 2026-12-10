@@ -1,13 +1,40 @@
+import type { Metadata } from "next";
 import { Suspense } from "react";
 import { ColorFamily, Orientation, WallpaperTier } from "@prisma/client";
 import { Footer } from "@/components/Footer";
 import { GalleryFilters } from "@/components/GalleryFilters";
+import { JsonLd } from "@/components/JsonLd";
 import { Navbar } from "@/components/Navbar";
 import { PillButton } from "@/components/PillButton";
 import { WallpaperCard } from "@/components/WallpaperCard";
 import { getPublicCategories, getPublicWallpapers } from "@/lib/catalog";
+import { buildPageMetadata, toAbsoluteUrl } from "@/lib/seo";
 
 export const dynamic = "force-dynamic";
+
+export async function generateMetadata({
+  searchParams,
+}: GalleryPageProps): Promise<Metadata> {
+  const sp = await searchParams;
+  const hasFacetOrSearch = Boolean(
+    sp.category || sp.color || sp.tier || sp.orientation || sp.mobile || sp.q || sp.sort
+  );
+
+  return buildPageMetadata({
+    title: "Oil-Painting Wallpaper Gallery",
+    description:
+      "Browse the full CitrusLabs gallery of impasto oil-painting wallpapers for 4K desktop, ultrawide monitors, iPad, and mobile lock screens.",
+    path: "/gallery",
+    keywords: [
+      "oil painting wallpaper gallery",
+      "4K desktop wallpapers",
+      "ultrawide wallpapers",
+      "free oil painting sample wallpapers",
+      "CitrusLabs gallery",
+    ],
+    robotsMode: hasFacetOrSearch ? "noindex-follow" : "index",
+  });
+}
 
 interface GalleryPageProps {
   searchParams: Promise<{
@@ -62,8 +89,38 @@ export default async function GalleryPage({ searchParams }: GalleryPageProps) {
     dbUnavailable = true;
   }
 
+  const galleryJsonLd = [
+    {
+      "@context": "https://schema.org",
+      "@type": "CollectionPage",
+      name: "CitrusLabs Oil-Painting Wallpaper Gallery",
+      description:
+        "Browse impasto oil-painting wallpapers formatted for 4K laptop, ultrawide, iPad, and phone screens.",
+      url: toAbsoluteUrl("/gallery"),
+    },
+    {
+      "@context": "https://schema.org",
+      "@type": "BreadcrumbList",
+      itemListElement: [
+        {
+          "@type": "ListItem",
+          position: 1,
+          name: "Home",
+          item: toAbsoluteUrl("/"),
+        },
+        {
+          "@type": "ListItem",
+          position: 2,
+          name: "Gallery",
+          item: toAbsoluteUrl("/gallery"),
+        },
+      ],
+    },
+  ];
+
   return (
     <main className="min-h-screen bg-[#0B0B0B] text-white">
+      <JsonLd data={galleryJsonLd} />
       <Navbar />
 
       <section className="mx-auto max-w-6xl px-6 pb-8 pt-6 lg:max-w-[1800px] lg:px-12 xl:px-16">
