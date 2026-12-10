@@ -1,6 +1,7 @@
 import { headers } from "next/headers";
 import Link from "next/link";
 import { notFound, redirect } from "next/navigation";
+import { AdminServerStorageCard } from "@/components/admin/AdminServerStorageCard";
 import { AdminShell } from "@/components/admin/AdminShell";
 import { getCurrentAdminSession } from "@/lib/admin/auth";
 import {
@@ -11,6 +12,7 @@ import {
 import { DateRangeKey, getOverviewMetrics } from "@/lib/admin/metrics";
 import { prisma } from "@/lib/db";
 import { formatCurrencyAmount } from "@/lib/email/templates";
+import { getServerDiskStats } from "@/lib/storage";
 
 export const dynamic = "force-dynamic";
 
@@ -63,12 +65,13 @@ export default async function AdminOverviewPage({
       ? sp.range
       : "30d";
 
-  const [metrics, recentAudit] = await Promise.all([
+  const [metrics, recentAudit, diskStats] = await Promise.all([
     getOverviewMetrics(range),
     prisma.adminAuditLog.findMany({
       orderBy: { timestamp: "desc" },
       take: 10,
     }),
+    getServerDiskStats(),
   ]);
 
   const RANGES: Array<{ key: DateRangeKey; label: string }> = [
@@ -179,7 +182,7 @@ export default async function AdminOverviewPage({
         </div>
       </section>
 
-      <section className="grid grid-cols-2 gap-3 sm:grid-cols-3 sm:gap-4">
+      <section className="grid grid-cols-2 gap-3 sm:gap-4 lg:grid-cols-4">
         <div className="rounded-2xl border border-white/[0.08] bg-[#141414] p-4 sm:p-5">
           <p className="text-xs text-neutral-400">Refunds &amp; Disputes</p>
           <p className="mt-2 text-xl font-semibold text-white sm:text-2xl">
@@ -192,12 +195,13 @@ export default async function AdminOverviewPage({
             {metrics.kpis.rateLimitHits}
           </p>
         </div>
-        <div className="col-span-2 rounded-2xl border border-white/[0.08] bg-[#141414] p-4 sm:col-span-1 sm:p-5">
+        <div className="rounded-2xl border border-white/[0.08] bg-[#141414] p-4 sm:p-5">
           <p className="text-xs text-neutral-400">Master Storage Used</p>
           <p className="mt-2 text-xl font-semibold text-white sm:text-2xl">
             {formatBytes(metrics.kpis.storageBytesUsed)}
           </p>
         </div>
+        <AdminServerStorageCard disk={diskStats} />
       </section>
 
       {/* Audit Log Preview */}

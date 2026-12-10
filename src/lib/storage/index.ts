@@ -5,6 +5,7 @@ import { StorageDriver } from "./types";
 
 export * from "./types";
 export * from "./signed-token";
+export * from "./disk";
 export { LocalStorageDriver } from "./local";
 export { S3StorageDriver } from "./s3";
 

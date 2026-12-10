@@ -1,5 +1,6 @@
 import Link from "next/link";
 import { AdminFilterForm } from "@/components/admin/AdminFilterForm";
+import { AdminServerStorageCard } from "@/components/admin/AdminServerStorageCard";
 import { AdminShell } from "@/components/admin/AdminShell";
 import { AdminWallpaperFormButton } from "@/components/admin/AdminWallpaperFormModal";
 import { DeleteWallpaperButton } from "@/components/admin/DeleteWallpaperButton";
@@ -7,7 +8,7 @@ import { PublishToggleButton } from "@/components/admin/PublishToggleButton";
 import { requireVerifiedAdminPage } from "@/lib/admin/auth";
 import { getAdminApiBasePath, getAdminUiBasePath } from "@/lib/admin/gate";
 import { prisma } from "@/lib/db";
-import { getStorageDriver } from "@/lib/storage";
+import { getServerDiskStats, getStorageDriver } from "@/lib/storage";
 
 export const dynamic = "force-dynamic";
 
@@ -34,7 +35,7 @@ export default async function AdminLibraryPage({
   const mobileFilter = sp.mobile === "1";
   const storage = getStorageDriver();
 
-  const [rows, totalCountRows, storageTotal, allCategories, allTags] =
+  const [rows, totalCountRows, storageTotal, allCategories, allTags, diskStats] =
     await Promise.all([
       prisma.$queryRaw<
         Array<{
@@ -115,6 +116,7 @@ export default async function AdminLibraryPage({
         orderBy: { name: "asc" },
         select: { name: true },
       }),
+      getServerDiskStats(),
     ]);
 
   const totalCount = totalCountRows[0]?.cnt ?? 0;
@@ -140,7 +142,7 @@ export default async function AdminLibraryPage({
       title="Wallpaper Library"
       subtitle="Upload new artworks with metadata, edit details, publish/unpublish with audit logging, and inspect storage footprint."
     >
-      <div className="grid grid-cols-2 gap-3 sm:grid-cols-3 sm:gap-4">
+      <div className="grid grid-cols-2 gap-3 sm:gap-4 lg:grid-cols-4">
         <div className="rounded-2xl border border-white/[0.08] bg-[#141414] p-4 sm:p-5">
           <p className="text-xs text-neutral-400">Matching Artworks</p>
           <p className="mt-2 text-2xl font-semibold text-white">{totalCount}</p>
@@ -151,12 +153,13 @@ export default async function AdminLibraryPage({
             {storageTotal._count._all}
           </p>
         </div>
-        <div className="col-span-2 rounded-2xl border border-white/[0.08] bg-[#141414] p-4 sm:col-span-1 sm:p-5">
+        <div className="rounded-2xl border border-white/[0.08] bg-[#141414] p-4 sm:p-5">
           <p className="text-xs text-neutral-400">Total Storage Used</p>
           <p className="mt-2 text-2xl font-semibold text-[#FF7038]">
             {formatBytes(storageTotal._sum.sizeBytes ?? 0)}
           </p>
         </div>
+        <AdminServerStorageCard disk={diskStats} />
       </div>
 
       <div className="flex flex-col gap-3 rounded-2xl border border-white/[0.08] bg-[#141414] p-4 lg:flex-row lg:items-center lg:justify-between">

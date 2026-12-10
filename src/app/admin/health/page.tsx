@@ -1,12 +1,14 @@
 import fs from "fs/promises";
 import path from "path";
 import Link from "next/link";
+import { AdminServerStorageCard } from "@/components/admin/AdminServerStorageCard";
 import { AdminShell } from "@/components/admin/AdminShell";
 import { WebhookReplayButton } from "@/components/WebhookReplayButton";
 import { requireVerifiedAdminPage } from "@/lib/admin/auth";
 import { getAdminApiBasePath, getAdminUiBasePath } from "@/lib/admin/gate";
 import { prisma } from "@/lib/db";
 import { fromPrismaProvider } from "@/lib/payments";
+import { getServerDiskStats } from "@/lib/storage";
 
 export const dynamic = "force-dynamic";
 
@@ -42,6 +44,7 @@ export default async function AdminSystemHealthPage() {
     backupStatus,
     webhookFailureCount,
     emailFailureCount,
+    diskStats,
   ] = await Promise.all([
     prisma.webhookEvent.findMany({
       where: { status: "FAILED" },
@@ -68,6 +71,7 @@ export default async function AdminSystemHealthPage() {
     readBackupStatus(),
     prisma.webhookEvent.count({ where: { status: "FAILED" } }),
     prisma.emailLog.count({ where: { status: "failed" } }),
+    getServerDiskStats(),
   ]);
 
   const totalRateLimits = rateLimitSummary.reduce(
@@ -84,7 +88,7 @@ export default async function AdminSystemHealthPage() {
       title="System Health"
       subtitle="Failed webhooks with replay, failed/bounced emails, error summary, rate-limit counters, and latest backup status."
     >
-      <div className="grid grid-cols-2 gap-3 sm:gap-4 lg:grid-cols-4">
+      <div className="grid grid-cols-2 gap-3 sm:gap-4 lg:grid-cols-5">
         <div className="rounded-2xl border border-white/[0.08] bg-[#141414] p-4 sm:p-5">
           <p className="text-xs text-neutral-400">Failed Webhooks</p>
           <p
@@ -125,6 +129,11 @@ export default async function AdminSystemHealthPage() {
               : "Run scripts/backup-db.sh via cron"}
           </p>
         </div>
+
+        <AdminServerStorageCard
+          disk={diskStats}
+          className="col-span-2 lg:col-span-1"
+        />
       </div>
 
       {/* Failed Webhooks */}
