@@ -107,17 +107,12 @@ export function AdminSidebarNav({
         <div className="flex min-w-0 items-center gap-2.5">
           <Link
             href={uiBasePath}
-            className="inline-flex shrink-0 items-center gap-2"
+            className="inline-flex shrink-0 items-center"
           >
             <img
-              src="/brand/logo-mark.png"
-              alt="CitrusLabs mark"
-              className="h-6 w-auto"
-            />
-            <img
-              src="/brand/logo-wordmark.png"
+              src="/brand/logo-lockup.png"
               alt="CitrusLabs"
-              className="h-4.5 w-auto sm:h-5"
+              className="h-6 w-auto object-contain"
             />
           </Link>
           <span className="shrink-0 rounded-full border border-[#FF5416]/35 bg-[#FF5416]/10 px-2 py-0.5 text-[10px] font-medium text-[#FF885C]">

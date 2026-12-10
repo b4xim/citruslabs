@@ -42,7 +42,7 @@ export async function GET(req: NextRequest) {
     status: 200,
     headers: {
       "Content-Type": "application/manifest+json; charset=utf-8",
-      "Cache-Control": "no-store, private",
+      "Cache-Control": "private, max-age=3600",
       "X-Robots-Tag": "noindex, nofollow, noarchive",
     },
   });

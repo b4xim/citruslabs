@@ -1,4 +1,5 @@
 import Link from "next/link";
+import { AdminFilterForm } from "@/components/admin/AdminFilterForm";
 import { AdminShell } from "@/components/admin/AdminShell";
 import { AdminWallpaperFormButton } from "@/components/admin/AdminWallpaperFormModal";
 import { DeleteWallpaperButton } from "@/components/admin/DeleteWallpaperButton";
@@ -159,8 +160,8 @@ export default async function AdminLibraryPage({
       </div>
 
       <div className="flex flex-col gap-3 rounded-2xl border border-white/[0.08] bg-[#141414] p-4 lg:flex-row lg:items-center lg:justify-between">
-        <form
-          method="GET"
+        <AdminFilterForm
+          action={`${uiBase}/library`}
           className="grid flex-1 grid-cols-2 gap-2.5 sm:grid-cols-5 sm:gap-3"
         >
           <input
@@ -194,7 +195,7 @@ export default async function AdminLibraryPage({
           >
             Filter Library
           </button>
-        </form>
+        </AdminFilterForm>
 
         <div className="flex flex-wrap items-center gap-2 sm:shrink-0">
           <Link

@@ -6,14 +6,15 @@ RUN apt-get update && apt-get install -y --no-install-recommends openssl ca-cert
 
 FROM base AS deps
 COPY package.json package-lock.json* ./
-RUN npm ci
+RUN --mount=type=cache,target=/root/.npm npm ci
 
 FROM base AS builder
 ENV NEXT_TELEMETRY_DISABLED=1
 COPY --from=deps /app/node_modules ./node_modules
-COPY . .
+COPY prisma/schema.prisma ./prisma/schema.prisma
 RUN npx prisma generate
-RUN npm run build
+COPY . .
+RUN --mount=type=cache,target=/app/.next/cache npm run build
 
 FROM base AS runner
 ENV NODE_ENV=production

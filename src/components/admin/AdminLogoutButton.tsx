@@ -1,5 +1,6 @@
 "use client";
 
+import { useRouter } from "next/navigation";
 import { LogOut } from "lucide-react";
 
 export function AdminLogoutButton({
@@ -9,9 +10,12 @@ export function AdminLogoutButton({
   apiBasePath: string;
   uiBasePath: string;
 }) {
+  const router = useRouter();
+
   async function logout() {
     await fetch(`${apiBasePath}/auth/logout`, { method: "POST" });
-    window.location.href = `${uiBasePath}/login`;
+    router.push(`${uiBasePath}/login`);
+    router.refresh();
   }
 
   return (

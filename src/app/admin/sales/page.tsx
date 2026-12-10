@@ -2,6 +2,7 @@ import Link from "next/link";
 import { OrderStatus, Prisma } from "@prisma/client";
 import { Download } from "lucide-react";
 import { RevenueBarChart } from "@/components/admin/AdminCharts";
+import { AdminFilterForm } from "@/components/admin/AdminFilterForm";
 import { AdminOrderActions } from "@/components/admin/AdminOrderActions";
 import { AdminShell } from "@/components/admin/AdminShell";
 import { requireVerifiedAdminPage } from "@/lib/admin/auth";
@@ -217,8 +218,8 @@ export default async function AdminSalesPage({
       </div>
 
       {/* Filters + Granularity */}
-      <form
-        method="GET"
+      <AdminFilterForm
+        action={`${uiBase}/sales`}
         className="grid grid-cols-2 gap-2.5 rounded-2xl border border-white/[0.08] bg-[#141414] p-4 sm:grid-cols-3 sm:gap-3 lg:grid-cols-6"
       >
         <select
@@ -280,7 +281,7 @@ export default async function AdminSalesPage({
         >
           Apply Filters
         </button>
-      </form>
+      </AdminFilterForm>
 
       {/* Separate USD & INR Charts */}
       <div className="grid gap-5 lg:grid-cols-2">

@@ -1,4 +1,5 @@
 import Link from "next/link";
+import { AdminFilterForm } from "@/components/admin/AdminFilterForm";
 import { AdminShell } from "@/components/admin/AdminShell";
 import { requireVerifiedAdminPage } from "@/lib/admin/auth";
 import { getAdminApiBasePath, getAdminUiBasePath } from "@/lib/admin/gate";
@@ -78,8 +79,8 @@ export default async function AdminUsersPage({
       title="Users & Suspicious Activity"
       subtitle="Search members by email, inspect active tier, orders, download totals, and abuse heuristics."
     >
-      <form
-        method="GET"
+      <AdminFilterForm
+        action={`${uiBase}/users`}
         className="flex flex-col gap-3 rounded-2xl border border-white/[0.08] bg-[#141414] p-4 sm:flex-row"
       >
         <input
@@ -95,7 +96,7 @@ export default async function AdminUsersPage({
         >
           Search
         </button>
-      </form>
+      </AdminFilterForm>
 
       <div className="rounded-2xl border border-white/[0.08] bg-[#141414] p-4 sm:p-6">
         {/* Mobile user cards */}

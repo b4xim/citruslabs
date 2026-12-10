@@ -1,0 +1,16 @@
+node_modules
+.next
+.git
+.storage
+.env
+.env.*
+!.env.example
+Logo
+seed-assets
+docs
+tests
+scripts
+*.log
+.DS_Store
+tsconfig.tsbuildinfo
+vitest.config.ts

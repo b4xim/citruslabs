@@ -1,9 +1,12 @@
 import { NextRequest, NextResponse } from "next/server";
 import { evaluateAdminGate } from "@/lib/admin/gate";
 
-function applyAdminSecurityHeaders(res: NextResponse): NextResponse {
+function applyAdminSecurityHeaders(
+  res: NextResponse,
+  cacheControl = "no-store, private"
+): NextResponse {
   res.headers.set("X-Robots-Tag", "noindex, nofollow, noarchive");
-  res.headers.set("Cache-Control", "no-store, private");
+  res.headers.set("Cache-Control", cacheControl);
   res.headers.set("X-Frame-Options", "DENY");
   res.headers.set("X-Content-Type-Options", "nosniff");
   res.headers.set("Referrer-Policy", "no-referrer");
@@ -42,12 +45,22 @@ export function middleware(req: NextRequest) {
       );
 
     case "allow_admin":
-      return applyAdminSecurityHeaders(NextResponse.next());
+      return applyAdminSecurityHeaders(
+        NextResponse.next(),
+        req.nextUrl.pathname === "/admin/manifest.webmanifest"
+          ? "private, max-age=3600"
+          : "no-store, private"
+      );
 
     case "rewrite": {
       const targetUrl = req.nextUrl.clone();
       targetUrl.pathname = decision.targetPath;
-      return applyAdminSecurityHeaders(NextResponse.rewrite(targetUrl));
+      return applyAdminSecurityHeaders(
+        NextResponse.rewrite(targetUrl),
+        decision.targetPath === "/admin/manifest.webmanifest"
+          ? "private, max-age=3600"
+          : "no-store, private"
+      );
     }
   }
 }

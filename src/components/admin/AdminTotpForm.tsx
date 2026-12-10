@@ -1,6 +1,8 @@
 "use client";
 
 import { useEffect, useState } from "react";
+import Link from "next/link";
+import { useRouter } from "next/navigation";
 import { ArrowRight, KeyRound, ShieldCheck } from "lucide-react";
 
 export function AdminTotpForm({
@@ -14,6 +16,7 @@ export function AdminTotpForm({
   totpEnabled: boolean;
   email: string;
 }) {
+  const router = useRouter();
   const [code, setCode] = useState("");
   const [setupData, setSetupData] = useState<{
     qrDataUrl: string;
@@ -57,7 +60,8 @@ export function AdminTotpForm({
         return;
       }
 
-      window.location.href = uiBasePath;
+      router.push(uiBasePath);
+      router.refresh();
     } catch {
       setError("Network error.");
       setLoading(false);
@@ -83,13 +87,13 @@ export function AdminTotpForm({
           ))}
         </div>
 
-        <a
+        <Link
           href={uiBasePath}
           className="inline-flex h-11 w-full items-center justify-center gap-2 rounded-xl bg-[#FF5416] text-sm font-semibold text-white hover:bg-[#FF672F]"
         >
           <span>Continue to Admin Dashboard</span>
           <ArrowRight className="h-4 w-4" />
-        </a>
+        </Link>
       </div>
     );
   }

@@ -1,6 +1,7 @@
 "use client";
 
 import { useState } from "react";
+import { useRouter } from "next/navigation";
 import { ArrowRight, Lock, Shield, User } from "lucide-react";
 
 export function AdminLoginForm({
@@ -10,6 +11,7 @@ export function AdminLoginForm({
   apiBasePath: string;
   initialError?: string;
 }) {
+  const router = useRouter();
   const [userId, setUserId] = useState("");
   const [password, setPassword] = useState("");
   const [status, setStatus] = useState<"idle" | "loading" | "error">(
@@ -33,7 +35,8 @@ export function AdminLoginForm({
         setMessage(data.error ?? "Invalid user ID or password.");
         return;
       }
-      window.location.href = data.redirectTo ?? "/";
+      router.push(data.redirectTo ?? "/");
+      router.refresh();
     } catch {
       setStatus("error");
       setMessage("Network error.");
