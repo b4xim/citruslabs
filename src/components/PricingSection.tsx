@@ -148,7 +148,7 @@ export function PricingSection({
               </li>
               <li className="flex items-center gap-2.5">
                 <Check className="h-4 w-4 text-[#FF5416]" />
-                <span>Expiring private high-res downloads</span>
+                <span>Instant direct high-res downloads</span>
               </li>
               <li className="flex items-center gap-2.5">
                 <Check className="h-4 w-4 text-[#FF5416]" />
@@ -210,7 +210,7 @@ export function PricingSection({
               </li>
               <li className="flex items-center gap-2.5">
                 <Check className="h-4 w-4 text-white" />
-                <span>Direct private signed downloads</span>
+                <span>Instant direct full-res downloads</span>
               </li>
               <li className="flex items-center gap-2.5">
                 <Check className="h-4 w-4 text-white" />

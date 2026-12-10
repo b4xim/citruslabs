@@ -96,7 +96,7 @@ export default async function VaultPage({ searchParams }: VaultPageProps) {
             </h1>
             <p className="mt-2 text-sm text-neutral-400">
               Signed in as <span className="text-neutral-200">{user.email}</span>.
-              Pick any artwork to download full-resolution files or email them to
+              Pick any artwork to download full-resolution files directly to
               your devices.
             </p>
           </div>

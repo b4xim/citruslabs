@@ -92,8 +92,8 @@ export default async function WallpaperDetailPage({
             />
             <p className="mt-3 text-xs text-neutral-500">
               Showing compressed, watermarked public preview. Full-resolution
-              master files are stored privately and delivered via 5–10 minute
-              signed links.
+              master files are stored privately and delivered via direct
+              download in your Vault.
             </p>
           </div>
 
@@ -160,7 +160,7 @@ export default async function WallpaperDetailPage({
               )}
             </div>
 
-            {/* Size Variants — Live Download/Email buttons when entitled */}
+            {/* Size Variants — Direct Download buttons when entitled */}
             <div className="rounded-[26px] border border-white/[0.08] bg-[#141414] p-6">
               <div className="flex items-center gap-2 text-sm font-semibold text-white">
                 <Monitor className="h-4 w-4 text-[#FF5416]" />

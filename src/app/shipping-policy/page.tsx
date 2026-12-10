@@ -45,8 +45,7 @@ export default function ShippingPolicyPage() {
           <a href="/vault" className="text-[#FF7038] underline">
             Member Vault
           </a>{" "}
-          to download all 5 calibrated device sizes directly via 5-minute signed
-          links.
+          to download all 5 calibrated device sizes directly to your devices.
         </p>
       </section>
 

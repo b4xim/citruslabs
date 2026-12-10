@@ -84,7 +84,7 @@ const FAQS = [
   },
   {
     q: "Why are public gallery images watermarked?",
-    a: "Public gallery previews are compressed, watermarked WebP images so anyone can browse the composition and colour palette before joining. Unwatermarked full-resolution masters live in a private bucket and are delivered exclusively via short-lived signed links.",
+    a: "Public gallery previews are compressed, watermarked WebP images so anyone can browse the composition and colour palette before joining. Unwatermarked full-resolution masters live in a private vault and are delivered via direct download to your devices.",
   },
   {
     q: "What does the personal-use licence allow?",
@@ -176,15 +176,19 @@ export default async function HomePage() {
               : "grid-cols-2 sm:grid-cols-3 lg:grid-cols-6";
 
   const pickedFreeWallpapers = resolveFreeSampleWallpapers(dbWallpapers, 6);
-  const freeSampleItems = pickedFreeWallpapers.map((wp, idx) => ({
-    key: wp.id,
-    href: `/gallery/${wp.slug}`,
-    title: wp.title,
-    image:
+  const freeSampleItems = pickedFreeWallpapers.map((wp, idx) => {
+    const desktopImg =
       wp.previewUrl ??
       wp.thumbnailUrl ??
-      FALLBACK_SHOWCASE[idx % FALLBACK_SHOWCASE.length].image,
-  }));
+      FALLBACK_SHOWCASE[idx % FALLBACK_SHOWCASE.length].image;
+    return {
+      key: wp.id,
+      href: `/gallery/${wp.slug}`,
+      title: wp.title,
+      image: desktopImg,
+      mobileImage: wp.mobilePreviewUrl ?? desktopImg,
+    };
+  });
   const freeSampleGridClass =
     freeSampleItems.length === 1
       ? "mx-auto max-w-xs grid-cols-1"
@@ -281,7 +285,7 @@ export default async function HomePage() {
               <div>
                 <span className="font-semibold text-[#FFB396]">#03</span>
                 <p className="mt-1 font-medium text-white">
-                  Private Signed Links
+                  Direct Vault Downloads
                 </p>
               </div>
               <div>
@@ -293,8 +297,12 @@ export default async function HomePage() {
         </div>
       </section>
 
-      {/* PANORAMIC ARCED GALLERY SHOWCASE */}
-      <section className="mx-auto max-w-6xl px-6 pt-24 sm:pt-32 lg:max-w-[1800px] lg:px-12 xl:px-16">
+      {/* PANORAMIC ARCED GALLERY SHOWCASE (Desktop & Tablet/Other Devices — Main Image) */}
+      <section
+        className={`mx-auto max-w-6xl px-6 pt-24 sm:pt-32 lg:max-w-[1800px] lg:px-12 xl:px-16 ${
+          mobileItems.length > 0 ? "hidden md:block" : ""
+        }`}
+      >
         <div className="mx-auto max-w-2xl text-center">
           <p className="text-xs font-medium text-[#FF5A1F]">
             Behind the Brushwork
@@ -340,8 +348,12 @@ export default async function HomePage() {
         </div>
       </section>
 
-      {/* EDITORIAL SPLIT + SELECTED WORKS TRIO */}
-      <section className="mx-auto max-w-6xl px-6 pt-28 sm:pt-36 lg:max-w-[1800px] lg:px-12 xl:px-16">
+      {/* EDITORIAL SPLIT + SELECTED WORKS TRIO (Desktop & Tablet/Other Devices — Main Image) */}
+      <section
+        className={`mx-auto max-w-6xl px-6 pt-28 sm:pt-36 lg:max-w-[1800px] lg:px-12 xl:px-16 ${
+          mobileItems.length > 0 ? "hidden md:block" : ""
+        }`}
+      >
         <div className="grid items-end gap-8 md:grid-cols-12">
           <div className="md:col-span-7">
             <p className="text-xs font-medium text-[#FF5A1F]">Selected Works</p>
@@ -396,37 +408,37 @@ export default async function HomePage() {
         </div>
       </section>
 
-      {/* DEDICATED MOBILE WALLPAPERS SECTION */}
-      <section className="mx-auto max-w-6xl px-6 pt-28 sm:pt-32 lg:max-w-[1800px] lg:px-12 xl:px-16">
-        <div className="flex flex-col justify-between gap-6 md:flex-row md:items-end">
-          <div>
-            <p className="inline-flex items-center gap-1.5 text-xs font-medium text-[#FF5A1F]">
-              <Smartphone className="h-3.5 w-3.5" />
-              Phone &amp; Lock Screen Editions
-            </p>
-            <h2 className="mt-3 text-4xl font-semibold leading-[1.06] tracking-[-0.03em] text-white sm:text-5xl">
-              Crafted for Vertical Displays
-            </h2>
-            <p className="mt-3 max-w-xl text-sm leading-relaxed text-neutral-400">
-              Mobile-only 9:16 artworks composed specifically for Phone 4K and
-              iOS/Android lock screens — included across Free, Starter, and Pro
-              Vault tiers.
-            </p>
+      {/* DEDICATED MOBILE WALLPAPERS SECTION (Mobile Only — Vertical Previews) */}
+      {mobileItems.length > 0 && (
+        <section className="mx-auto max-w-6xl px-6 pt-20 md:hidden">
+          <div className="flex flex-col justify-between gap-5">
+            <div>
+              <p className="inline-flex items-center gap-1.5 text-xs font-medium text-[#FF5A1F]">
+                <Smartphone className="h-3.5 w-3.5" />
+                Phone &amp; Lock Screen Editions
+              </p>
+              <h2 className="mt-2.5 text-3xl font-semibold leading-[1.08] tracking-[-0.03em] text-white">
+                Crafted for Vertical Displays
+              </h2>
+              <p className="mt-2.5 text-sm leading-relaxed text-neutral-400">
+                Mobile 9:16 artworks composed specifically for Phone 4K and
+                lock screens — included across Free, Starter, and Pro Vault
+                tiers.
+              </p>
+            </div>
+            <div>
+              <PillButton href="/mobile" variant="orange">
+                Browse Mobile Wallpapers
+              </PillButton>
+            </div>
           </div>
-          <div className="shrink-0">
-            <PillButton href="/mobile" variant="orange">
-              Browse Mobile Wallpapers
-            </PillButton>
-          </div>
-        </div>
 
-        {mobileItems.length > 0 ? (
-          <div className={`mt-10 grid gap-4 ${mobileGridClass}`}>
+          <div className={`mt-8 grid gap-3.5 ${mobileGridClass}`}>
             {mobileItems.map((item) => (
               <Link
                 key={item.key}
                 href={item.href}
-                className="group relative aspect-[9/16] overflow-hidden rounded-[26px] border border-white/[0.1] bg-[#151515] transition-all duration-300 hover:-translate-y-1 hover:border-[#FF5416]/60"
+                className="group relative aspect-[9/16] overflow-hidden rounded-[24px] border border-white/[0.1] bg-[#151515] transition-all duration-300 hover:border-[#FF5416]/60"
               >
                 <img
                   src={item.image}
@@ -434,32 +446,22 @@ export default async function HomePage() {
                   className="h-full w-full object-cover transition-transform duration-500 group-hover:scale-105"
                 />
                 <div className="absolute inset-0 bg-gradient-to-t from-black/85 via-black/10 to-black/25" />
-                <span className="absolute left-3 top-3 rounded-full border border-white/15 bg-black/60 px-2.5 py-0.5 text-[10px] font-medium text-neutral-200 backdrop-blur-md">
+                <span className="absolute left-2.5 top-2.5 rounded-full border border-white/15 bg-black/60 px-2 py-0.5 text-[10px] font-medium text-neutral-200 backdrop-blur-md">
                   {item.tierLabel}
                 </span>
-                <div className="absolute bottom-3.5 left-3.5 right-3.5">
+                <div className="absolute bottom-3 left-3 right-3">
                   <p className="truncate text-[10px] font-medium text-[#FF7038]">
                     {item.category}
                   </p>
-                  <h3 className="mt-0.5 truncate text-sm font-semibold text-white">
+                  <h3 className="mt-0.5 truncate text-xs font-semibold text-white">
                     {item.title}
                   </h3>
                 </div>
               </Link>
             ))}
           </div>
-        ) : (
-          <div className="mt-10 rounded-[24px] border border-dashed border-white/15 bg-[#141414] p-10 text-center text-sm text-neutral-400">
-            <p className="font-medium text-white">
-              Dedicated Mobile Editions Coming Soon
-            </p>
-            <p className="mt-1 text-xs text-neutral-400">
-              Meanwhile, you can still download Phone 4K &amp; Lock Screen crops
-              for any artwork in the gallery.
-            </p>
-          </div>
-        )}
-      </section>
+        </section>
+      )}
 
       {/* FREE SAMPLE PACK EMAIL SIGNUP */}
       <section id="sample-pack" className="mx-auto max-w-6xl px-6 pt-28 sm:pt-32 lg:max-w-[1800px] lg:px-12 xl:px-16">
@@ -488,9 +490,14 @@ export default async function HomePage() {
                   className="group relative aspect-square overflow-hidden rounded-2xl border border-white/10 bg-[#0B0B0B]"
                 >
                   <img
+                    src={item.mobileImage}
+                    alt={item.title}
+                    className="h-full w-full object-cover transition-transform duration-300 group-hover:scale-105 md:hidden"
+                  />
+                  <img
                     src={item.image}
                     alt={item.title}
-                    className="h-full w-full object-cover transition-transform duration-300 group-hover:scale-105"
+                    className="hidden h-full w-full object-cover transition-transform duration-300 group-hover:scale-105 md:block"
                   />
                 </Link>
               ))}
@@ -534,7 +541,7 @@ export default async function HomePage() {
             </p>
             <div className="mt-6 flex items-center gap-2 text-xs text-neutral-400">
               <Lock className="h-3.5 w-3.5 text-[#FF5416]" />
-              <span>Full-res files are served solely via expiring signed URLs</span>
+              <span>Full-res files unlock cleanly via direct member downloads</span>
             </div>
           </div>
 
