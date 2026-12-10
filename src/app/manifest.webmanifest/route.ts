@@ -1,7 +1,7 @@
-import type { MetadataRoute } from "next";
+import { NextResponse } from "next/server";
 
-export default function manifest(): MetadataRoute.Manifest {
-  return {
+export function GET() {
+  const body = {
     name: "CitrusLabs — Oil-Painting Wallpapers",
     short_name: "CitrusLabs",
     description:
@@ -28,4 +28,12 @@ export default function manifest(): MetadataRoute.Manifest {
       },
     ],
   };
+
+  return new NextResponse(JSON.stringify(body), {
+    status: 200,
+    headers: {
+      "Content-Type": "application/manifest+json; charset=utf-8",
+      "Cache-Control": "public, max-age=3600",
+    },
+  });
 }

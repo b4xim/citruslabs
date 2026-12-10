@@ -7,7 +7,7 @@ import "@fontsource/plus-jakarta-sans/700.css";
 import { ConsentAndTracker } from "@/components/ConsentAndTracker";
 import { MaintenanceScreen } from "@/components/MaintenanceScreen";
 import { PwaServiceWorkerRegister } from "@/components/PwaServiceWorkerRegister";
-import { isRequestOnAdminHost } from "@/lib/admin/gate";
+import { getAdminUiBasePath, isRequestOnAdminHost } from "@/lib/admin/gate";
 import { getSiteMaintenanceState } from "@/lib/settings";
 import "./globals.css";
 
@@ -18,33 +18,84 @@ export const viewport: Viewport = {
   themeColor: "#0B0B0B",
 };
 
-export const metadata: Metadata = {
-  title: "CitrusLabs — Oil-Painting Wallpapers for Every Screen",
-  description:
-    "Members-only high-resolution wallpaper archive in an impasto oil-painting style. Crafted for 4K desktop, ultrawide, iPad, and phone.",
-  manifest: "/manifest.webmanifest",
-  appleWebApp: {
-    capable: true,
-    title: "CitrusLabs",
-    statusBarStyle: "black-translucent",
-  },
-  formatDetection: {
-    telephone: false,
-  },
-  icons: {
-    icon: [
-      { url: "/favicon.ico", sizes: "48x48" },
-      { url: "/pwa/icon-192.png", sizes: "192x192", type: "image/png" },
-      { url: "/pwa/icon-512.png", sizes: "512x512", type: "image/png" },
-    ],
-    apple: [
-      { url: "/pwa/icon-180.png", sizes: "180x180", type: "image/png" },
-    ],
-  },
-  other: {
-    "mobile-web-app-capable": "yes",
-  },
-};
+export async function generateMetadata(): Promise<Metadata> {
+  let onAdminHost = false;
+  try {
+    const reqHeaders = await headers();
+    const host = reqHeaders.get("x-forwarded-host") ?? reqHeaders.get("host");
+    onAdminHost = isRequestOnAdminHost(host, process.env.ADMIN_HOST);
+  } catch {
+    onAdminHost = false;
+  }
+
+  if (onAdminHost) {
+    const uiBase = getAdminUiBasePath();
+    return {
+      title: "CitrusLabs Admin — Private Operations Console",
+      description:
+        "Private CitrusLabs operations, analytics, and library management.",
+      manifest: `${uiBase}/manifest.webmanifest`,
+      robots: {
+        index: false,
+        follow: false,
+      },
+      appleWebApp: {
+        capable: true,
+        title: "Citrus Admin",
+        statusBarStyle: "black-translucent",
+      },
+      formatDetection: {
+        telephone: false,
+      },
+      icons: {
+        icon: [
+          { url: "/favicon.ico", sizes: "48x48" },
+          { url: "/pwa/admin-icon-192.png", sizes: "192x192", type: "image/png" },
+          { url: "/pwa/admin-icon-512.png", sizes: "512x512", type: "image/png" },
+        ],
+        shortcut: "/favicon.ico",
+        apple: [
+          {
+            url: "/pwa/admin-icon-180.png",
+            sizes: "180x180",
+            type: "image/png",
+          },
+        ],
+      },
+      other: {
+        "apple-mobile-web-app-capable": "yes",
+      },
+    };
+  }
+
+  return {
+    title: "CitrusLabs — Oil-Painting Wallpapers for Every Screen",
+    description:
+      "Members-only high-resolution wallpaper archive in an impasto oil-painting style. Crafted for 4K desktop, ultrawide, iPad, and phone.",
+    manifest: "/manifest.webmanifest",
+    appleWebApp: {
+      capable: true,
+      title: "CitrusLabs",
+      statusBarStyle: "black-translucent",
+    },
+    formatDetection: {
+      telephone: false,
+    },
+    icons: {
+      icon: [
+        { url: "/favicon.ico", sizes: "48x48" },
+        { url: "/pwa/icon-192.png", sizes: "192x192", type: "image/png" },
+        { url: "/pwa/icon-512.png", sizes: "512x512", type: "image/png" },
+      ],
+      apple: [
+        { url: "/pwa/icon-180.png", sizes: "180x180", type: "image/png" },
+      ],
+    },
+    other: {
+      "apple-mobile-web-app-capable": "yes",
+    },
+  };
+}
 
 export default async function RootLayout({
   children,
