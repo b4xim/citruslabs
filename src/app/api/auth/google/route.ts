@@ -12,6 +12,7 @@ export async function GET(req: NextRequest) {
     req.nextUrl.searchParams.get("next"),
     "/vault"
   );
+  const marketingOptIn = req.nextUrl.searchParams.get("marketing") === "1";
 
   if (!clientId || !clientSecret) {
     return NextResponse.redirect(
@@ -43,7 +44,7 @@ export async function GET(req: NextRequest) {
   googleAuthUrl.searchParams.set("prompt", "select_account");
 
   const payload = Buffer.from(
-    JSON.stringify({ state, codeVerifier, next: nextPath }),
+    JSON.stringify({ state, codeVerifier, next: nextPath, marketingOptIn }),
     "utf8"
   ).toString("base64url");
 

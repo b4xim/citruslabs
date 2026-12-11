@@ -1,6 +1,7 @@
 import fs from "fs/promises";
 import path from "path";
 import Link from "next/link";
+import { AdminEmailDeliveryTester } from "@/components/admin/AdminEmailDeliveryTester";
 import { AdminServerStorageCard } from "@/components/admin/AdminServerStorageCard";
 import { AdminShell } from "@/components/admin/AdminShell";
 import { WebhookReplayButton } from "@/components/WebhookReplayButton";
@@ -40,10 +41,12 @@ export default async function AdminSystemHealthPage() {
   const [
     failedWebhooks,
     failedEmails,
+    recentEmailLogs,
     rateLimitSummary,
     backupStatus,
     webhookFailureCount,
     emailFailureCount,
+    testLogCount,
     diskStats,
   ] = await Promise.all([
     prisma.webhookEvent.findMany({
@@ -64,6 +67,10 @@ export default async function AdminSystemHealthPage() {
       orderBy: { createdAt: "desc" },
       take: 30,
     }),
+    prisma.emailLog.findMany({
+      orderBy: { createdAt: "desc" },
+      take: 20,
+    }),
     prisma.rateLimitHit.groupBy({
       by: ["scope"],
       _count: { _all: true },
@@ -71,8 +78,19 @@ export default async function AdminSystemHealthPage() {
     readBackupStatus(),
     prisma.webhookEvent.count({ where: { status: "FAILED" } }),
     prisma.emailLog.count({ where: { status: "failed" } }),
+    prisma.emailLog.count({ where: { subject: { startsWith: "[TEST]" } } }),
     getServerDiskStats(),
   ]);
+
+  const configuredProvider: "resend" | "smtp" | "console" =
+    (process.env.EMAIL_PROVIDER ?? "smtp").toLowerCase() === "resend" &&
+    Boolean(process.env.RESEND_API_KEY)
+      ? "resend"
+      : process.env.SMTP_HOST && process.env.SMTP_USER && process.env.SMTP_PASS
+        ? "smtp"
+        : "console";
+  const configuredFrom =
+    process.env.EMAIL_FROM ?? "CitrusLabs <no-reply@citruslabs.co>";
 
   const totalRateLimits = rateLimitSummary.reduce(
     (acc, r) => acc + r._count._all,
@@ -199,6 +217,15 @@ export default async function AdminSystemHealthPage() {
         </div>
       </section>
 
+      {/* Test Transactional Email Delivery */}
+      <AdminEmailDeliveryTester
+        apiBasePath={apiBase}
+        adminEmail={admin.email}
+        configuredProvider={configuredProvider}
+        configuredFrom={configuredFrom}
+        hasTestLogs={testLogCount > 0}
+      />
+
       {/* Rate-Limit Breakdown & Failed Emails */}
       <div className="grid gap-5 lg:grid-cols-2">
         <section className="rounded-2xl border border-white/[0.08] bg-[#141414] p-4 sm:p-6">
@@ -247,6 +274,60 @@ export default async function AdminSystemHealthPage() {
           </ul>
         </section>
       </div>
+
+      {/* Recent Transactional Email Logs (Sent & Failed) */}
+      <section className="rounded-2xl border border-white/[0.08] bg-[#141414] p-4 sm:p-6">
+        <h2 className="text-sm font-semibold text-white">
+          Recent Transactional Email Logs
+        </h2>
+        <div className="mt-4 overflow-x-auto">
+          <table className="w-full text-left text-xs">
+            <thead className="border-b border-white/10 text-neutral-400">
+              <tr>
+                <th className="py-2.5 pr-4">Recipient</th>
+                <th className="py-2.5 pr-4">Subject</th>
+                <th className="py-2.5 pr-4">Provider</th>
+                <th className="py-2.5 pr-4">Status</th>
+                <th className="py-2.5">Timestamp</th>
+              </tr>
+            </thead>
+            <tbody className="divide-y divide-white/[0.06]">
+              {recentEmailLogs.map((em) => (
+                <tr key={em.id} className="text-neutral-200">
+                  <td className="py-2.5 pr-4 font-medium">{em.toEmail}</td>
+                  <td className="max-w-xs truncate py-2.5 pr-4 text-neutral-300">
+                    {em.subject}
+                  </td>
+                  <td className="py-2.5 pr-4 uppercase text-neutral-400">
+                    {em.provider}
+                  </td>
+                  <td className="py-2.5 pr-4">
+                    <span
+                      className={`rounded-full border px-2 py-0.5 text-[10px] font-medium uppercase ${
+                        em.status === "sent"
+                          ? "border-emerald-500/35 bg-emerald-500/15 text-emerald-300"
+                          : "border-red-500/35 bg-red-500/15 text-red-300"
+                      }`}
+                    >
+                      {em.status}
+                    </span>
+                  </td>
+                  <td className="py-2.5 text-neutral-400">
+                    {em.createdAt.toISOString().slice(0, 16).replace("T", " ")}
+                  </td>
+                </tr>
+              ))}
+              {recentEmailLogs.length === 0 && (
+                <tr>
+                  <td colSpan={5} className="py-6 text-center text-neutral-500">
+                    No transactional emails logged yet.
+                  </td>
+                </tr>
+              )}
+            </tbody>
+          </table>
+        </div>
+      </section>
     </AdminShell>
   );
 }

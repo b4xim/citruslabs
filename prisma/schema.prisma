@@ -82,13 +82,15 @@ enum AnalyticsEventType {
 }
 
 model User {
-  id            String    @id @default(cuid())
-  email         String    @unique
-  name          String?
-  passwordHash  String?   @map("password_hash")
-  emailVerified DateTime? @map("email_verified")
-  createdAt     DateTime  @default(now()) @map("created_at")
-  updatedAt     DateTime  @updatedAt @map("updated_at")
+  id               String    @id @default(cuid())
+  email            String    @unique
+  name             String?
+  passwordHash     String?   @map("password_hash")
+  emailVerified    DateTime? @map("email_verified")
+  marketingOptIn   Boolean   @default(false) @map("marketing_opt_in")
+  marketingOptInAt DateTime? @map("marketing_opt_in_at")
+  createdAt        DateTime  @default(now()) @map("created_at")
+  updatedAt        DateTime  @updatedAt @map("updated_at")
 
   accounts     Account[]
   sessions     Session[]
@@ -350,6 +352,7 @@ model EmailSignup {
   id             String   @id @default(cuid())
   email          String   @unique
   source         String   @default("sample_pack")
+  marketingOptIn Boolean  @default(false) @map("marketing_opt_in")
   utmSource      String?  @map("utm_source")
   utmMedium      String?  @map("utm_medium")
   utmCampaign    String?  @map("utm_campaign")

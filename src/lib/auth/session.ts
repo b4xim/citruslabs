@@ -14,6 +14,7 @@ export interface AuthenticatedUser {
   email: string;
   name: string | null;
   tier: EffectiveUserTier;
+  marketingOptIn: boolean;
 }
 
 export function hashToken(rawToken: string): string {
@@ -92,17 +93,19 @@ export async function registerUserWithEmail(params: {
   email: string;
   password: string;
   name?: string;
+  marketingOptIn?: boolean;
 }): Promise<
   | { ok: true; userId: string; sessionToken: string; expiresAt: Date }
   | { ok: false; status: number; error: string }
 > {
   const normalizedEmail = params.email.trim().toLowerCase();
   const cleanName = params.name?.trim() || null;
+  const optIn = Boolean(params.marketingOptIn);
   const passwordHash = hashPassword(params.password);
 
   const existing = await prisma.user.findUnique({
     where: { email: normalizedEmail },
-    select: { id: true, passwordHash: true, name: true },
+    select: { id: true, passwordHash: true, name: true, marketingOptIn: true },
   });
 
   if (existing?.passwordHash) {
@@ -120,6 +123,9 @@ export async function registerUserWithEmail(params: {
           passwordHash,
           name: cleanName ?? existing.name,
           emailVerified: new Date(),
+          ...(optIn && !existing.marketingOptIn
+            ? { marketingOptIn: true, marketingOptInAt: new Date() }
+            : {}),
         },
         select: { id: true },
       })
@@ -129,6 +135,8 @@ export async function registerUserWithEmail(params: {
           name: cleanName,
           passwordHash,
           emailVerified: new Date(),
+          marketingOptIn: optIn,
+          marketingOptInAt: optIn ? new Date() : null,
         },
         select: { id: true },
       });
@@ -168,6 +176,7 @@ export async function findOrCreateGoogleUser(params: {
   googleAccountId: string;
   email: string;
   name?: string | null;
+  marketingOptIn?: boolean;
   accessToken?: string;
   refreshToken?: string;
   expiresIn?: number;
@@ -175,6 +184,7 @@ export async function findOrCreateGoogleUser(params: {
 }): Promise<{ userId: string; sessionToken: string; expiresAt: Date }> {
   const normalizedEmail = params.email.trim().toLowerCase();
   const cleanName = params.name?.trim() || null;
+  const optIn = Boolean(params.marketingOptIn);
 
   const existingAccount = await prisma.account.findUnique({
     where: {
@@ -195,12 +205,13 @@ export async function findOrCreateGoogleUser(params: {
       data: {
         emailVerified: new Date(),
         ...(cleanName ? { name: cleanName } : {}),
+        ...(optIn ? { marketingOptIn: true, marketingOptInAt: new Date() } : {}),
       },
     });
   } else {
     const userByEmail = await prisma.user.findUnique({
       where: { email: normalizedEmail },
-      select: { id: true, name: true },
+      select: { id: true, name: true, marketingOptIn: true },
     });
 
     const user = userByEmail
@@ -209,6 +220,9 @@ export async function findOrCreateGoogleUser(params: {
           data: {
             emailVerified: new Date(),
             name: userByEmail.name ?? cleanName,
+            ...(optIn && !userByEmail.marketingOptIn
+              ? { marketingOptIn: true, marketingOptInAt: new Date() }
+              : {}),
           },
           select: { id: true },
         })
@@ -217,6 +231,8 @@ export async function findOrCreateGoogleUser(params: {
             email: normalizedEmail,
             name: cleanName,
             emailVerified: new Date(),
+            marketingOptIn: optIn,
+            marketingOptInAt: optIn ? new Date() : null,
           },
           select: { id: true },
         });
@@ -288,6 +304,7 @@ export async function getCurrentUser(): Promise<AuthenticatedUser | null> {
       email: session.user.email,
       name: session.user.name,
       tier: resolveHighestActiveTier(session.user.entitlements),
+      marketingOptIn: session.user.marketingOptIn,
     };
   } catch {
     return null;

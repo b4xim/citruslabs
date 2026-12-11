@@ -14,6 +14,7 @@ import {
   verifySameOriginCsrf,
 } from "@/lib/auth/session";
 import { prisma } from "@/lib/db";
+import { syncResendAudienceContact } from "@/lib/email/audience";
 import { checkSlidingMemoryRateLimit, getClientIp } from "@/lib/rate-limit";
 import { maintenanceJsonResponseIfActive } from "@/lib/settings";
 
@@ -29,6 +30,7 @@ const RegisterSchema = z.object({
     .min(8, "Password must be at least 8 characters.")
     .max(128, "Password is too long."),
   next: z.string().optional(),
+  marketingOptIn: z.boolean().optional().default(false),
   anonSessionId: z.string().trim().max(80).optional(),
   attribution: AttributionSchema.optional(),
 });
@@ -73,6 +75,7 @@ export async function POST(req: NextRequest) {
     email: parsed.data.email,
     password: parsed.data.password,
     name: parsed.data.name,
+    marketingOptIn: parsed.data.marketingOptIn,
   });
 
   if (!result.ok) {
@@ -86,10 +89,13 @@ export async function POST(req: NextRequest) {
   await prisma.emailSignup
     .upsert({
       where: { email: parsed.data.email },
-      update: {},
+      update: {
+        ...(parsed.data.marketingOptIn ? { marketingOptIn: true } : {}),
+      },
       create: {
         email: parsed.data.email,
         source: "register",
+        marketingOptIn: parsed.data.marketingOptIn,
         utmSource: attr?.utmSource ?? null,
         utmMedium: attr?.utmMedium ?? null,
         utmCampaign: attr?.utmCampaign ?? null,
@@ -98,6 +104,14 @@ export async function POST(req: NextRequest) {
       },
     })
     .catch(() => {});
+
+  if (parsed.data.marketingOptIn) {
+    await syncResendAudienceContact({
+      email: parsed.data.email,
+      name: parsed.data.name,
+      subscribed: true,
+    });
+  }
 
   if (consentGranted && parsed.data.anonSessionId) {
     await recordAnalyticsEvent({

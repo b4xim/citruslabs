@@ -41,6 +41,7 @@ export function LoginForm({
   const [email, setEmail] = useState("");
   const [password, setPassword] = useState("");
   const [confirmPassword, setConfirmPassword] = useState("");
+  const [marketingOptIn, setMarketingOptIn] = useState(false);
   const [loading, setLoading] = useState(false);
   const [error, setError] = useState(initialError);
 
@@ -69,6 +70,7 @@ export function LoginForm({
               name: name.trim(),
               email,
               password,
+              marketingOptIn,
               next: nextPath,
               ...getStoredFirstTouchAttribution(),
             }
@@ -128,7 +130,9 @@ export function LoginForm({
 
       {/* Google OAuth Sign-In */}
       <a
-        href={`/api/auth/google?next=${encodeURIComponent(nextPath)}`}
+        href={`/api/auth/google?next=${encodeURIComponent(nextPath)}${
+          mode === "register" && marketingOptIn ? "&marketing=1" : ""
+        }`}
         className="flex h-12 w-full items-center justify-center gap-3 rounded-full border border-white/15 bg-[#1B1B1B] px-5 text-sm font-medium text-white transition-colors hover:border-white/30 hover:bg-[#222222]"
       >
         <GoogleMark />
@@ -237,6 +241,20 @@ export function LoginForm({
               />
             </div>
           </div>
+        )}
+
+        {mode === "register" && (
+          <label className="flex cursor-pointer items-start gap-2.5 px-1 text-xs text-neutral-300">
+            <input
+              type="checkbox"
+              checked={marketingOptIn}
+              onChange={(e) => setMarketingOptIn(e.target.checked)}
+              className="mt-0.5 h-4 w-4 shrink-0 rounded border-white/25 bg-[#0B0B0B] accent-[#FF5416]"
+            />
+            <span>
+              Send me occasional new wallpaper drops and offer updates (unsubscribe anytime).
+            </span>
+          </label>
         )}
 
         <button

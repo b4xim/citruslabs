@@ -14,6 +14,7 @@ export function SamplePackForm({
 }) {
   const [email, setEmail] = useState("");
   const [password, setPassword] = useState("");
+  const [marketingOptIn, setMarketingOptIn] = useState(false);
   const [loading, setLoading] = useState(false);
   const [error, setError] = useState("");
 
@@ -40,6 +41,7 @@ export function SamplePackForm({
         body: JSON.stringify({
           email,
           password,
+          marketingOptIn,
           next: "/gallery?tier=FREE",
           anonSessionId,
           attribution,
@@ -85,6 +87,18 @@ export function SamplePackForm({
           />
         </div>
 
+        <label className="flex cursor-pointer items-start gap-2.5 px-1 text-xs text-neutral-300">
+          <input
+            type="checkbox"
+            checked={marketingOptIn}
+            onChange={(e) => setMarketingOptIn(e.target.checked)}
+            className="mt-0.5 h-4 w-4 shrink-0 rounded border-white/25 bg-[#0B0B0B] accent-[#FF5416]"
+          />
+          <span>
+            Send me occasional new wallpaper drops and offer updates (unsubscribe anytime).
+          </span>
+        </label>
+
         <div className="flex flex-col gap-3 sm:flex-row">
           <button
             type="submit"
@@ -100,7 +114,11 @@ export function SamplePackForm({
           </button>
 
           <a
-            href="/api/auth/google?next=%2Fgallery%3Ftier%3DFREE"
+            href={
+              marketingOptIn
+                ? "/api/auth/google?next=%2Fgallery%3Ftier%3DFREE&marketing=1"
+                : "/api/auth/google?next=%2Fgallery%3Ftier%3DFREE"
+            }
             className="inline-flex h-12 items-center justify-center gap-2.5 rounded-full border border-white/15 bg-[#0B0B0B] px-5 text-sm font-medium text-white transition-colors hover:border-white/30 hover:bg-[#1B1B1B]"
           >
             <GoogleMark />

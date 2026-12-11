@@ -14,23 +14,26 @@ const PAGE_SIZE = 25;
 export default async function AdminUsersPage({
   searchParams,
 }: {
-  searchParams: Promise<{ q?: string; page?: string }>;
+  searchParams: Promise<{ q?: string; marketing?: string; page?: string }>;
 }) {
   const admin = await requireVerifiedAdminPage();
   const uiBase = getAdminUiBasePath();
   const apiBase = getAdminApiBasePath();
   const sp = await searchParams;
   const q = sp.q?.trim() ?? "";
+  const marketingOnly = sp.marketing === "1";
   const page = Math.max(1, Number(sp.page ?? 1) || 1);
 
   const dayAgo = new Date(Date.now() - 24 * 60 * 60 * 1000);
 
-  const where = q
-    ? { email: { contains: q, mode: "insensitive" as const } }
-    : {};
+  const where = {
+    ...(q ? { email: { contains: q, mode: "insensitive" as const } } : {}),
+    ...(marketingOnly ? { marketingOptIn: true } : {}),
+  };
 
-  const [totalUsers, users] = await Promise.all([
+  const [totalUsers, optedInCount, users] = await Promise.all([
     prisma.user.count({ where }),
+    prisma.user.count({ where: { marketingOptIn: true } }),
     prisma.user.findMany({
       where,
       orderBy: { createdAt: "desc" },
@@ -79,24 +82,61 @@ export default async function AdminUsersPage({
       title="Users & Suspicious Activity"
       subtitle="Search members by email, inspect active tier, orders, download totals, and abuse heuristics."
     >
-      <AdminFilterForm
-        action={`${uiBase}/users`}
-        className="flex flex-col gap-3 rounded-2xl border border-white/[0.08] bg-[#141414] p-4 sm:flex-row"
-      >
-        <input
-          type="search"
-          name="q"
-          defaultValue={q}
-          placeholder="Search user by email..."
-          className="h-10 flex-1 rounded-xl border border-white/10 bg-[#0B0B0B] px-3 text-xs text-white"
-        />
-        <button
-          type="submit"
-          className="h-10 rounded-xl bg-[#FF5416] px-5 text-xs font-semibold text-white hover:bg-[#FF672F]"
+      <div className="flex flex-col gap-3 rounded-2xl border border-white/[0.08] bg-[#141414] p-4">
+        <AdminFilterForm
+          action={`${uiBase}/users`}
+          className="flex flex-col gap-3 sm:flex-row"
         >
-          Search
-        </button>
-      </AdminFilterForm>
+          <input
+            type="search"
+            name="q"
+            defaultValue={q}
+            placeholder="Search user by email..."
+            className="h-10 flex-1 rounded-xl border border-white/10 bg-[#0B0B0B] px-3 text-xs text-white"
+          />
+          <select
+            name="marketing"
+            defaultValue={marketingOnly ? "1" : ""}
+            className="h-10 rounded-xl border border-white/10 bg-[#0B0B0B] px-3 text-xs text-white"
+          >
+            <option value="">All Users</option>
+            <option value="1">Promo Subscribed Only ({optedInCount})</option>
+          </select>
+          <button
+            type="submit"
+            className="h-10 rounded-xl bg-[#FF5416] px-5 text-xs font-semibold text-white hover:bg-[#FF672F]"
+          >
+            Search
+          </button>
+        </AdminFilterForm>
+
+        <div className="flex flex-wrap items-center justify-between gap-2 border-t border-white/[0.06] pt-3 text-xs">
+          <span className="text-neutral-400">
+            Promo Subscribers:{" "}
+            <strong className="text-white">{optedInCount}</strong>
+          </span>
+          <div className="flex flex-wrap items-center gap-2">
+            <a
+              href={`${apiBase}/users/export?scope=opted_in${q ? `&q=${encodeURIComponent(q)}` : ""}`}
+              className="rounded-xl border border-[#FF5416]/40 bg-[#FF5416]/15 px-3 py-1.5 font-medium text-[#FFB396] transition-colors hover:bg-[#FF5416]/25"
+            >
+              Export Subscribers CSV
+            </a>
+            <a
+              href={`${apiBase}/users/export?scope=free_opted_in${q ? `&q=${encodeURIComponent(q)}` : ""}`}
+              className="rounded-xl border border-white/15 bg-[#0B0B0B] px-3 py-1.5 font-medium text-neutral-200 transition-colors hover:border-white/30 hover:text-white"
+            >
+              Free Subscribers CSV
+            </a>
+            <a
+              href={`${apiBase}/users/export?scope=all${q ? `&q=${encodeURIComponent(q)}` : ""}`}
+              className="rounded-xl border border-white/15 bg-[#0B0B0B] px-3 py-1.5 font-medium text-neutral-400 transition-colors hover:border-white/30 hover:text-white"
+            >
+              All Users CSV
+            </a>
+          </div>
+        </div>
+      </div>
 
       <div className="rounded-2xl border border-white/[0.08] bg-[#141414] p-4 sm:p-6">
         {/* Mobile user cards */}
@@ -131,6 +171,13 @@ export default async function AdminUsersPage({
                   <span>{u._count.orders} orders</span>
                   <span>
                     {act?.downloads_24h ?? 0} / {u._count.downloads} dl (24h/tot)
+                  </span>
+                  <span
+                    className={
+                      u.marketingOptIn ? "text-emerald-400" : "text-neutral-500"
+                    }
+                  >
+                    {u.marketingOptIn ? "Promo Opt-In" : "No Promo"}
                   </span>
                 </div>
 
@@ -174,6 +221,7 @@ export default async function AdminUsersPage({
               <tr>
                 <th className="py-2.5 pr-4">Email</th>
                 <th className="py-2.5 pr-4">Tier</th>
+                <th className="py-2.5 pr-4">Promo Email</th>
                 <th className="py-2.5 pr-4 text-right">Orders</th>
                 <th className="py-2.5 pr-4 text-right">Downloads (24h / Total)</th>
                 <th className="py-2.5 pr-4">Flags</th>
@@ -197,6 +245,15 @@ export default async function AdminUsersPage({
                   <tr key={u.id} className="text-neutral-200">
                     <td className="py-2.5 pr-4 font-medium">{u.email}</td>
                     <td className="py-2.5 pr-4">{tier}</td>
+                    <td className="py-2.5 pr-4">
+                      {u.marketingOptIn ? (
+                        <span className="rounded-full border border-emerald-500/35 bg-emerald-500/15 px-2 py-0.5 text-[10px] font-medium text-emerald-300">
+                          Subscribed
+                        </span>
+                      ) : (
+                        <span className="text-neutral-500">No</span>
+                      )}
+                    </td>
                     <td className="py-2.5 pr-4 text-right">{u._count.orders}</td>
                     <td className="py-2.5 pr-4 text-right">
                       {act?.downloads_24h ?? 0} / {u._count.downloads}
@@ -230,7 +287,7 @@ export default async function AdminUsersPage({
               })}
               {users.length === 0 && (
                 <tr>
-                  <td colSpan={6} className="py-6 text-center text-neutral-500">
+                  <td colSpan={7} className="py-6 text-center text-neutral-500">
                     No matching users.
                   </td>
                 </tr>
@@ -246,7 +303,7 @@ export default async function AdminUsersPage({
           <div className="flex gap-2">
             {page > 1 && (
               <Link
-                href={`${uiBase}/users?q=${encodeURIComponent(q)}&page=${page - 1}`}
+                href={`${uiBase}/users?q=${encodeURIComponent(q)}&marketing=${marketingOnly ? "1" : ""}&page=${page - 1}`}
                 className="rounded-full border border-white/10 px-3 py-1 hover:text-white"
               >
                 Previous
@@ -254,7 +311,7 @@ export default async function AdminUsersPage({
             )}
             {page < totalPages && (
               <Link
-                href={`${uiBase}/users?q=${encodeURIComponent(q)}&page=${page + 1}`}
+                href={`${uiBase}/users?q=${encodeURIComponent(q)}&marketing=${marketingOnly ? "1" : ""}&page=${page + 1}`}
                 className="rounded-full border border-white/10 px-3 py-1 hover:text-white"
               >
                 Next

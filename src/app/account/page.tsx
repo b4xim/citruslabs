@@ -4,6 +4,7 @@ import { redirect } from "next/navigation";
 import { Download, Heart, Receipt, ShieldCheck } from "lucide-react";
 import { Footer } from "@/components/Footer";
 import { LogoutButton } from "@/components/LogoutButton";
+import { MarketingPreferenceToggle } from "@/components/MarketingPreferenceToggle";
 import { Navbar } from "@/components/Navbar";
 import { PillButton } from "@/components/PillButton";
 import { getCurrentUser } from "@/lib/auth/session";
@@ -106,6 +107,8 @@ export default async function AccountPage() {
             <LogoutButton />
           </div>
         </div>
+
+        <MarketingPreferenceToggle initialOptIn={user.marketingOptIn} />
 
         {/* Purchase History */}
         <div className="rounded-[26px] border border-white/[0.08] bg-[#141414] p-6 sm:p-7">

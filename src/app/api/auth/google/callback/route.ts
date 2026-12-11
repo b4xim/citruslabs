@@ -6,6 +6,8 @@ import {
   GOOGLE_OAUTH_COOKIE_NAME,
   sanitizeNextRedirect,
 } from "@/lib/auth/session";
+import { prisma } from "@/lib/db";
+import { syncResendAudienceContact } from "@/lib/email/audience";
 
 function redirectWithError(req: NextRequest, error: string, nextPath = "/vault") {
   const url = new URL("/login", req.url);
@@ -43,7 +45,12 @@ export async function GET(req: NextRequest) {
     return redirectWithError(req, "google_state");
   }
 
-  let stored: { state: string; codeVerifier: string; next: string };
+  let stored: {
+    state: string;
+    codeVerifier: string;
+    next: string;
+    marketingOptIn?: boolean;
+  };
   try {
     stored = JSON.parse(Buffer.from(rawCookie, "base64url").toString("utf8"));
   } catch {
@@ -109,15 +116,37 @@ export async function GET(req: NextRequest) {
       return redirectWithError(req, "google_unverified", nextPath);
     }
 
+    const marketingOptIn = Boolean(stored.marketingOptIn);
     const session = await findOrCreateGoogleUser({
       googleAccountId: profile.sub,
       email: profile.email,
       name: profile.name ?? null,
+      marketingOptIn,
       accessToken: tokenData.access_token,
       refreshToken: tokenData.refresh_token,
       expiresIn: tokenData.expires_in,
       idToken: tokenData.id_token,
     });
+
+    if (marketingOptIn) {
+      await prisma.emailSignup
+        .upsert({
+          where: { email: profile.email.toLowerCase() },
+          update: { marketingOptIn: true },
+          create: {
+            email: profile.email.toLowerCase(),
+            source: "google",
+            marketingOptIn: true,
+          },
+        })
+        .catch(() => {});
+
+      await syncResendAudienceContact({
+        email: profile.email,
+        name: profile.name ?? null,
+        subscribed: true,
+      });
+    }
 
     const res = NextResponse.redirect(new URL(nextPath, req.url));
     res.cookies.delete(GOOGLE_OAUTH_COOKIE_NAME);
