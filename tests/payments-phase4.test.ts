@@ -92,7 +92,7 @@ describe("Email formatting and port 25 restriction", () => {
       provider: "dodo",
       appUrl: "https://citruslabs.example",
     });
-    expect(mail.subject).toContain("CitrusLabs Pro Vault");
+    expect(mail.subject).toContain("citruslabs Pro Vault");
     expect(mail.html).toContain("$24 USD");
     expect(mail.text).toContain("ord_123");
   });

@@ -159,7 +159,7 @@ describe("Admin transactional email tester", () => {
     expect(sendSpy).toHaveBeenLastCalledWith(
       expect.objectContaining({
         to: "ops@citruslabs.co",
-        subject: "[TEST] Payment failed for your CitrusLabs Starter order",
+        subject: "[TEST] Payment failed for your citruslabs Starter order",
       })
     );
 

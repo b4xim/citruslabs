@@ -41,7 +41,7 @@ function renderTransactionalEmailShell(params: {
           <table width="560" cellpadding="0" cellspacing="0" style="background-color:#151515;border:1px solid rgba(255,255,255,0.1);border-radius:20px;padding:32px;">
             <tr>
               <td>
-                <p style="margin:0;font-size:18px;font-weight:700;color:#FFFFFF;">CitrusLabs<span style="color:#FF5416;">.</span></p>
+                <p style="margin:0;font-size:18px;font-weight:700;color:#FFFFFF;">citruslabs<span style="color:#FF5416;">.</span></p>
                 <h1 style="margin:18px 0 8px;font-size:24px;line-height:1.2;color:#FFFFFF;">${params.heading}</h1>
                 <p style="margin:0 0 24px;font-size:14px;line-height:1.6;color:#A3A3A3;">
                   ${params.intro}
@@ -79,10 +79,10 @@ export function buildOrderConfirmationEmail(params: {
   const formattedAmount = formatCurrencyAmount(params.amount, params.currency);
   const galleryUrl = `${params.appUrl.replace(/\/+$/, "")}/gallery`;
 
-  const subject = `Your CitrusLabs ${tierName} membership is confirmed`;
+  const subject = `Your citruslabs ${tierName} membership is confirmed`;
 
   const text = [
-    `Thank you for joining CitrusLabs (${tierName}).`,
+    `Thank you for joining citruslabs (${tierName}).`,
     ``,
     `Order ID: ${params.orderId}`,
     `Amount Paid: ${formattedAmount} (${params.currency})`,
@@ -90,13 +90,13 @@ export function buildOrderConfirmationEmail(params: {
     ``,
     `Browse the collection: ${galleryUrl}`,
     ``,
-    `CitrusLabs — curated oil-painting wallpapers for personal use.`,
+    `citruslabs — curated oil-painting wallpapers for personal use.`,
   ].join("\n");
 
   const html = renderTransactionalEmailShell({
     heading: `Payment Confirmed — Welcome to ${tierName}`,
     intro:
-      "Your one-time CitrusLabs membership has been verified and activated.",
+      "Your one-time citruslabs membership has been verified and activated.",
     rows: [
       { label: "Order ID", value: params.orderId },
       { label: "Tier", value: tierName },
@@ -106,7 +106,7 @@ export function buildOrderConfirmationEmail(params: {
         highlight: true,
       },
     ],
-    ctaLabel: "Open CitrusLabs →",
+    ctaLabel: "Open citruslabs →",
     ctaUrl: galleryUrl,
     footerNote:
       "All wallpapers are curated digital artwork in an impasto oil-painting style, licensed for personal device use only.",
@@ -130,10 +130,10 @@ export function buildPaymentFailedEmail(params: {
   const failureReason =
     params.reason?.trim() || "Payment authorization was not completed.";
 
-  const subject = `Payment failed for your CitrusLabs ${tierName} order`;
+  const subject = `Payment failed for your citruslabs ${tierName} order`;
 
   const text = [
-    `Your CitrusLabs ${tierName} payment could not be completed.`,
+    `Your citruslabs ${tierName} payment could not be completed.`,
     ``,
     `Order ID: ${params.orderId}`,
     `Amount: ${formattedAmount} (${params.currency})`,

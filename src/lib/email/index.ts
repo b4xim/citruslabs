@@ -46,7 +46,7 @@ async function logEmailOutcome(params: {
 
 export async function sendEmail(input: SendEmailInput): Promise<SendEmailResult> {
   const providerMode = (process.env.EMAIL_PROVIDER ?? "smtp").toLowerCase();
-  const from = process.env.EMAIL_FROM ?? "CitrusLabs <no-reply@citruslabs.co>";
+  const from = process.env.EMAIL_FROM ?? "citruslabs <no-reply@citruslabs.co>";
 
   if (providerMode === "resend" && process.env.RESEND_API_KEY) {
     try {

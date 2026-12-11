@@ -90,7 +90,7 @@ export default async function AdminSystemHealthPage() {
         ? "smtp"
         : "console";
   const configuredFrom =
-    process.env.EMAIL_FROM ?? "CitrusLabs <no-reply@citruslabs.co>";
+    process.env.EMAIL_FROM ?? "citruslabs <no-reply@citruslabs.co>";
 
   const totalRateLimits = rateLimitSummary.reduce(
     (acc, r) => acc + r._count._all,
