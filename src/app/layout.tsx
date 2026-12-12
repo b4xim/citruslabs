@@ -137,9 +137,9 @@ export async function generateMetadata(): Promise<Metadata> {
     icons: {
       icon: [
         { url: "/favicon.ico", sizes: "48x48" },
-        { url: "/pwa/icon-192.png", sizes: "192x192", type: "image/png" },
-        { url: "/pwa/icon-512.png", sizes: "512x512", type: "image/png" },
+        { url: "/icon.png", sizes: "192x192", type: "image/png" },
       ],
+      shortcut: "/favicon.ico",
       apple: [
         { url: "/pwa/icon-180.png", sizes: "180x180", type: "image/png" },
       ],
